@@ -18,7 +18,8 @@ a top-level `patagonia` node is denied by the rules). Everything is edited from 
     or confirm (yellow), `choose` = still to choose (red). Set it by tapping the status tag (cycles red -> yellow -> green)
     or in the day editor ("Stato"). If empty, a default is guessed: booking detail (`actDetail`), "non serve prenotare"
     or an old `booked` flag = ok; activity written = pending; no activity = choose.
-  - A day shows an activity row if it has an activity, or it is a free day (hotel, no flight): then it shows red "Attività da scegliere".
+  - A day shows an activity row if it has an activity or a hotel (travel days included, e.g. Ushuaia day 1).
+    With no activity it shows red "Attività da scegliere". Night-flight days with no hotel show no row.
 - `trip/ideas/{id}` = `{text, group}` (group = zone, UPPERCASE, e.g. USHUAIA).
 - `trip/links/{id}` = `{label, url}` (only http/https links are opened).
 - `todos/{id}` = `{text, group, done, created}` shared to-do list.

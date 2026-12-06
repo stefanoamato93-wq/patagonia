@@ -241,8 +241,9 @@ function activityHTML(text){
   const base = text.split(/ - | \(/)[0];
   return esc(text).replace(/\bGYG\b/g, `<a href="https://www.getyourguide.com/s/?q=${encodeURIComponent(base)}" target="_blank" rel="noopener">GetYourGuide</a>`);
 }
-// A day "has an activity slot" if it has an activity, or it is a free day (no flight).
-const hasSlot = d => !!d.activity || (!d.flight && !!d.hotel);
+// A day "has an activity slot" if it has an activity, or we sleep somewhere that night (hotel),
+// travel days included (e.g. Ushuaia day 1). Night-flight days (no hotel) have no slot.
+const hasSlot = d => !!d.activity || !!d.hotel;
 // Status saved in trip/days/{key}/actStatus; if empty, a default is guessed:
 // booking detail or "non serve prenotare" = ok, activity written = pending, nothing = choose.
 function statusOf(d){
