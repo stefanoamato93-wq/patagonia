@@ -29,7 +29,8 @@ a top-level `patagonia` node is denied by the rules). Everything is edited from 
     or an old `booked` flag = ok; activity written = pending; no activity = choose.
   - A day shows one row per activity. A day with a hotel and no activity (travel days included, e.g. Ushuaia day 1)
     shows one red "Attività da scegliere" placeholder (its tag opens the editor). Night-flight days with no hotel show no row.
-  - Day editor: "Attività" section with one block per activity, "+ Aggiungi attività", "Rimuovi" per block.
+  - Day editor: "Attività" section with one block per activity, "+ Aggiungi attività", ↑ / ↓ to reorder
+    (saved as `order` = position), "Rimuovi" per block.
     A block with nothing written (status alone) is not saved.
 - `trip/ideas/{id}` = `{text, group}` (group = zone, UPPERCASE, e.g. USHUAIA).
 - `trip/links/{id}` = `{label, url}` (only http/https links are opened).
@@ -73,6 +74,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v4.1 (6 Dec 2026): ↑ / ↓ buttons to reorder a day's activities in the editor.
 - v4.0 (6 Dec 2026): several activities per day (`acts`), each with its own status, cost and link; "Altri link" per day
   (`extraLinks`, any number). Old single-activity days are read as before and converted when saved.
 - v3.7 (6 Dec 2026): optional link per hotel, flight and activity (`hotelLink`, `flightLink`, `actLink`), set in the day editor,

@@ -73,6 +73,8 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .dlink{display:block;padding:9px 12px;margin-bottom:6px;border-radius:12px;background:var(--card2);border:1px solid var(--line);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .actblock{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;background:rgba(255,255,255,.02)}
 .actbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.actbar .mv{padding:5px 11px;font-size:15px}
+#actList .actblock:first-child [data-amove="up"], #actList .actblock:last-child [data-amove="down"]{opacity:.3}
 .sortbar{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px}
 .chip{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
 .chip.on{background:var(--accent);color:#08202e;border-color:var(--accent);font-weight:600}
@@ -172,7 +174,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v4.0";
+const APP_VERSION = "v4.1";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -485,7 +487,10 @@ function actBlockHTML(a){
   const i = actSeq++;
   const st = a.id ? statusOf(a) : (a.actStatus || "choose");
   return `<div class="actblock" data-ablock="${i}" data-aid="${esc(a.id||"")}">
-    <div class="actbar"><span class="grp">Attività</span><button class="btn danger" data-arem="${i}" style="padding:5px 10px;font-size:13px">Rimuovi</button></div>
+    <div class="actbar"><span class="grp">Attività</span><span style="display:flex;gap:6px">
+      <button class="btn ghost mv" data-amove="up" aria-label="Sposta su">↑</button>
+      <button class="btn ghost mv" data-amove="down" aria-label="Sposta giù">↓</button>
+      <button class="btn danger" data-arem="${i}" style="padding:5px 10px;font-size:13px">Rimuovi</button></span></div>
     ${fieldsHTML(ACT_FORM, f => f==="actStatus" ? st : (a[f]||""), i)}</div>`;
 }
 function formValues(){
@@ -559,6 +564,16 @@ $("#editor").addEventListener("click", e=>{
     $("#actList").insertAdjacentHTML("beforeend", actBlockHTML({id:"", actStatus:"choose"}));
     const blocks = document.querySelectorAll("#sheet [data-ablock]");
     blocks[blocks.length-1].querySelector('[data-f="activity"]').focus();
+    return;
+  }
+  // reorder activity blocks; the order is saved from the blocks' position (order = index)
+  const mv = e.target.closest("[data-amove]");
+  if(mv){
+    const b = mv.closest("[data-ablock]");
+    if(mv.dataset.amove === "up" && b.previousElementSibling) b.parentNode.insertBefore(b, b.previousElementSibling);
+    else if(mv.dataset.amove === "down" && b.nextElementSibling) b.parentNode.insertBefore(b.nextElementSibling, b);
+    else return;
+    b.scrollIntoView({block:"nearest", behavior:"smooth"});
     return;
   }
   const rem = e.target.closest("[data-arem]");
