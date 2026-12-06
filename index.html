@@ -41,6 +41,15 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .dhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .dnum{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;white-space:nowrap}
 .dcity{font-size:18px;font-weight:650}
+.dleft{display:flex;align-items:center;gap:12px;min-width:0}
+.dbadge{flex:0 0 52px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;
+  background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:5px 0}
+.dbadge b{font-size:22px;color:var(--ice)}
+.dbadge span{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.card.today .dbadge{background:var(--accent);border-color:var(--accent)}
+.card.today .dbadge b,.card.today .dbadge span{color:#08202e}
+.dleft .dnum{font-weight:400;margin-top:2px}
+.dhead .edit{font-size:17px;align-self:flex-start}
 .edit{background:none;border:0;color:var(--muted);font-size:15px;padding:0 0 0 6px;cursor:pointer}
 .row{display:flex;gap:10px;align-items:flex-start;margin-top:9px}
 .ico{width:28px;height:28px;flex:0 0 28px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:var(--card2)}
@@ -130,8 +139,6 @@ nav button.on{color:var(--accent)}
 <body>
 <header>
   <h1>🏔️ Patagonia <span id="ver" style="font-size:12px;font-weight:500;color:var(--muted);vertical-align:3px"></span></h1>
-  <div class="sub" id="sub">Caricamento…</div>
-  <div class="count" id="count"></div>
 </header>
 
 <main>
@@ -175,7 +182,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v4.2";
+const APP_VERSION = "v4.3";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -337,7 +344,10 @@ function statusTag(a){
 const noteHTML = n => n ? `<div class="note${/confermat|confirmed/i.test(n) && !/non confermat|da confermare/i.test(n) ? " ok" : ""}">${esc(n)}</div>` : "";
 const sumCost = list => list.reduce((s,a)=>s+(a.costNum||0),0);
 
+// v4.3: the header shows only title + version (Stefano removed the subtitle and pills).
+// Kept for easy restore: add back <div class="sub" id="sub"> and <div class="count" id="count"> in the header.
 function renderHeader(){
+  if(!document.getElementById("sub")) return;
   const t = today0(), {start,end} = trip;
   if(!start){ $("#sub").textContent = "Nessun giorno ancora"; $("#count").innerHTML=""; return; }
   const msDay = 864e5, pills=[];
@@ -381,8 +391,11 @@ function renderDays(){
     d.slots.forEach(a => parts.push(actRowHTML(a)));
     const xl = extraLinkList(d.extraLinks);
     if(xl.length) parts.push(`<div class="row"><div class="ico">🔗</div><div class="rt">${xl.map(l=>`<div class="m"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></div>`).join("")}</div></div>`);
+    // date badge on the left of every day card
+    const badge = `<div class="dbadge"><span>${GIORNI[d.date.getDay()]}</span><b>${d.date.getDate()}</b><span>${MESI[d.date.getMonth()]}</span></div>`;
     return `<div class="card ${cls}" id="d-${d.key}"><div class="dhead">
-      <div class="dcity">${esc(d.city||"—")}</div><div class="dnum">Giorno ${i+1} · ${fmtD(d.date)}<button class="edit" data-edit="${d.key}" aria-label="Modifica">✏️</button></div></div>${parts.join("")}</div>`;
+      <div class="dleft">${badge}<div class="dcity">${esc(d.city||"—")}<div class="dnum">Giorno ${i+1}</div></div></div>
+      <button class="edit" data-edit="${d.key}" aria-label="Modifica">✏️</button></div>${parts.join("")}</div>`;
   }).join("");
   $("#v-days").innerHTML = html + `<button class="btn ghost wide" data-edit="">+ Aggiungi giorno</button>`;
 }
