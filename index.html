@@ -52,8 +52,20 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
   border-radius:7px;padding:1px 6px;font-size:13px;cursor:pointer;color:var(--ice)}
 .note{color:var(--amber);font-size:13px}
 .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:4px;vertical-align:1px;cursor:pointer;border:1px solid}
-.tag.no{color:var(--amber);border-color:rgba(242,196,109,.5);background:rgba(242,196,109,.08)}
+/* activity status: ok = paid + confirmed (green), pending = chosen, to pay/confirm (yellow), choose = to choose (red) */
 .tag.ok{color:var(--green);border-color:rgba(127,209,164,.5);background:rgba(127,209,164,.1)}
+.tag.pending{color:var(--amber);border-color:rgba(242,196,109,.5);background:rgba(242,196,109,.1)}
+.tag.choose{color:var(--red);border-color:rgba(239,138,138,.5);background:rgba(239,138,138,.1)}
+.act{border-left:3px solid transparent;border-radius:10px;padding:6px 8px 6px 7px;margin-left:-2px}
+.act.ok{border-left-color:var(--green);background:rgba(127,209,164,.07)}
+.act.pending{border-left-color:var(--amber);background:rgba(242,196,109,.07)}
+.act.choose{border-left-color:var(--red);background:rgba(239,138,138,.08)}
+.act.ok .ico.a{background:rgba(127,209,164,.2)}
+.act.pending .ico.a{background:rgba(242,196,109,.2)}
+.act.choose .ico.a{background:rgba(239,138,138,.2)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
+.dot.ok{background:var(--green)}.dot.pending{background:var(--amber)}.dot.choose{background:var(--red)}
+.fld select{font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-family:inherit}
 .cost{color:var(--green);font-size:13px;white-space:nowrap}
 h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:16px 4px 8px}
 .big{font-size:26px;font-weight:700;color:var(--ice)}
@@ -119,7 +131,7 @@ nav button.on{color:var(--accent)}
         <button class="btn" id="todoAdd">+</button>
       </div>
     </div>
-    <h2>Da prenotare / confermare</h2>
+    <h2>Stato attività</h2>
     <div class="card" id="bookList"></div>
   </section>
   <section class="view" id="v-info"></section>
@@ -148,7 +160,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v2";
+const APP_VERSION = "v3";
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
 const firebaseConfig = {
@@ -178,7 +190,13 @@ function needDb(){ if(db) return true; toast("Attendi, mi collego…"); return f
 // ---------- model ----------
 let data = {trip:{days:{},ideas:{},links:{}}, todos:{}, booked:{}};
 let trip = null;
-const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","airline","flightCode","flight","flightNote","activity","meet","actDetail","cost"];
+const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","airline","flightCode","flight","flightNote","activity","meet","actDetail","cost","actStatus"];
+const STATUS = {
+  ok:      {label:"pagata e confermata", short:"Confermate"},
+  pending: {label:"da pagare / confermare", short:"Da pagare / confermare"},
+  choose:  {label:"da scegliere", short:"Da scegliere"},
+};
+const NEXT_STATUS = {choose:"pending", pending:"ok", ok:"choose"};
 
 function buildTrip(raw){
   const t = raw || {};
@@ -223,12 +241,19 @@ function activityHTML(text){
   const base = text.split(/ - | \(/)[0];
   return esc(text).replace(/\bGYG\b/g, `<a href="https://www.getyourguide.com/s/?q=${encodeURIComponent(base)}" target="_blank" rel="noopener">GetYourGuide</a>`);
 }
-function needsBooking(d){ return !!d.activity && !/non serve prenotare/i.test(d.activity) && !/^cena$/i.test(d.activity); }
-const isBooked = d => !!data.booked[d.key] || !!d.actDetail;
-function bookTag(d){
-  if(!needsBooking(d)) return "";
-  const ok = isBooked(d);
-  return `<span class="tag ${ok?"ok":"no"}" data-book="${d.key}">${ok?"prenotato ✓":"da prenotare"}</span>`;
+// A day "has an activity slot" if it has an activity, or it is a free day (no flight).
+const hasSlot = d => !!d.activity || (!d.flight && !!d.hotel);
+// Status saved in trip/days/{key}/actStatus; if empty, a default is guessed:
+// booking detail or "non serve prenotare" = ok, activity written = pending, nothing = choose.
+function statusOf(d){
+  if(STATUS[d.actStatus]) return d.actStatus;
+  if(!d.activity) return "choose";
+  if(d.actDetail || /non serve prenotare/i.test(d.activity) || data.booked?.[d.key]) return "ok";
+  return "pending";
+}
+function statusTag(d){
+  const s = statusOf(d);
+  return `<span class="tag ${s}" data-st="${d.key}" title="Tocca per cambiare">${STATUS[s].label}</span>`;
 }
 
 function renderHeader(){
@@ -245,6 +270,8 @@ function renderHeader(){
   } else pills.push(`<span class="pill">Viaggio finito 🧉</span>`);
   const tot = trip.days.reduce((s,d)=>s+(d.costNum||0),0);
   pills.push(`<span class="pill">Attività <b>€${tot}</b> a testa</span>`);
+  const cnt = {ok:0,pending:0,choose:0}; trip.days.filter(hasSlot).forEach(d=>cnt[statusOf(d)]++);
+  pills.push(`<span class="pill">${["ok","pending","choose"].map(s=>`<span class="dot ${s}"></span><b>${cnt[s]}</b>`).join(" &nbsp;")}</span>`);
   $("#count").innerHTML = pills.join("");
   $("#sub").textContent = `${fmtD(start)} ${start.getFullYear()} – ${fmtD(end)} ${end.getFullYear()} · ${trip.stays.length} hotel · ${trip.flights.length} voli`;
 }
@@ -263,8 +290,8 @@ function renderDays(){
       <div class="t"><a href="${maps(d.hotel+" "+d.city)}" target="_blank" rel="noopener">${esc(d.hotel)}</a></div>
       <div class="m">${esc(d.platform)}${d.booking?` · <span class="code" data-copy="${esc(d.booking)}">${esc(d.booking)}</span>`:""}</div>
       ${d.hotelNote?`<div class="note">${esc(d.hotelNote)}</div>`:""}</div></div>`);
-    if(d.activity) parts.push(`<div class="row"><div class="ico a">🥾</div><div class="rt">
-      <div class="t">${activityHTML(d.activity)} ${bookTag(d)}</div>
+    if(hasSlot(d)) parts.push(`<div class="row act ${statusOf(d)}"><div class="ico a">🥾</div><div class="rt">
+      <div class="t">${d.activity?activityHTML(d.activity):`<span class="m">Attività da scegliere</span>`} ${statusTag(d)}</div>
       ${d.meet?`<div class="m">📍 <a href="${maps(d.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+d.city)}" target="_blank" rel="noopener">${esc(d.meet)}</a></div>`:""}
       ${d.actDetail?`<div class="m">${esc(d.actDetail)}</div>`:""}
       ${d.costNum?`<div class="cost">€ ${esc(d.costRaw)} a persona</div>`:""}</div></div>`);
@@ -303,11 +330,14 @@ function renderTodo(){
       <div class="tx">${esc(t.text)}${t.group?`<div class="grp">${esc(t.group)}</div>`:""}</div>
       <button class="del" data-del="${t.id}" aria-label="Elimina">×</button></div>`).join("")
     : `<div class="m">${db?"Niente da fare 🎉":"Caricamento…"}</div>`;
-  const need = trip.actDays.filter(needsBooking);
-  $("#bookList").innerHTML = need.map(d=>`<div class="todo ${isBooked(d)?"done":""}">
-      <input type="checkbox" data-bk="${d.key}" ${isBooked(d)?"checked":""} ${d.actDetail?"disabled":""}>
-      <div class="tx">${esc(d.activity.split(" - ")[0])}<div class="grp">${fmtD(d.date)} · ${esc(d.city)}${d.costRaw?` · €${esc(d.costRaw)}`:""}${d.actDetail?` · ${esc(d.actDetail)}`:""}</div></div></div>`).join("")
-    || `<div class="m">Niente da prenotare</div>`;
+  const slots = trip.days.filter(hasSlot);
+  $("#bookList").innerHTML = ["choose","pending","ok"].map(s=>{
+    const l = slots.filter(d=>statusOf(d)===s);
+    if(!l.length) return "";
+    return `<div class="grp" style="margin-top:6px"><span class="dot ${s}"></span>${STATUS[s].short} (${l.length})</div>` + l.map(d=>`<div class="todo">
+      <div class="tx">${d.activity?esc(d.activity.split(" - ")[0]):"Attività da scegliere"}<div class="grp">${fmtD(d.date)} · ${esc(d.city)}${d.costNum?` · €${esc(d.costRaw)}`:""}${d.actDetail?` · ${esc(d.actDetail)}`:""}</div></div>
+      ${statusTag(d)}</div>`).join("");
+  }).join("") || `<div class="m">Nessuna attività</div>`;
 }
 
 function renderInfo(){
@@ -341,7 +371,7 @@ const SECTIONS = [
   ["Giorno", [["date","Data","date"],["city","Dove dormiamo (città)"]]],
   ["Hotel", [["hotel","Hotel"],["platform","Piattaforma","",true],["booking","N. prenotazione","",true],["hotelNote","Note hotel","area"]]],
   ["Volo", [["airline","Compagnia"],["flightCode","Codice prenotazione","",true],["flight","Tratta e orari (es. FCO-EZE 18:15-4:40)"],["flightNote","Note volo"]]],
-  ["Attività", [["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione (se pieno = prenotato)"],["cost","Costo € a persona","",true]]],
+  ["Attività", [["actStatus","Stato","status"],["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione"],["cost","Costo € a persona","",true]]],
 ];
 let editKey = null, editSnap = "";
 function formValues(){
@@ -353,7 +383,10 @@ function openEditor(key){
   let defDate = key;
   if(!key){ const last = trip.days[trip.days.length-1]; const n = last ? new Date(last.date) : today0(); if(last) n.setDate(n.getDate()+1); defDate = keyD(n); }
   const val = f => f==="date" ? defDate : esc(d[f]||"");
-  const fld = ([f,label,type]) => `<div class="fld"><label>${esc(label)}</label>${type==="area"
+  const curSt = key ? statusOf(trip.days.find(x=>x.key===key) || {}) : "choose";
+  const fld = ([f,label,type]) => `<div class="fld"><label>${esc(label)}</label>${type==="status"
+      ? `<select data-f="${f}">${["ok","pending","choose"].map(s=>`<option value="${s}" ${s===curSt?"selected":""}>${s==="ok"?"🟢":s==="pending"?"🟡":"🔴"} ${STATUS[s].label}</option>`).join("")}</select>`
+      : type==="area"
       ? `<textarea data-f="${f}">${val(f)}</textarea>`
       : `<input data-f="${f}" type="${type==="date"?"date":"text"}" value="${val(f)}">`}</div>`;
   const sec = ([title, fields]) => {
@@ -380,7 +413,7 @@ async function saveEditor(){
   const newKey = v.date; delete v.date;
   if(newKey !== editKey && (data.trip.days||{})[newKey]){ toast("Esiste già un giorno con questa data"); return; }
   const upd = {}; upd[`trip/days/${newKey}`] = v;
-  if(editKey && editKey !== newKey){ upd[`trip/days/${editKey}`] = null; if(data.booked[editKey]){ upd[`booked/${newKey}`]=true; upd[`booked/${editKey}`]=null; } }
+  if(editKey && editKey !== newKey){ upd[`trip/days/${editKey}`] = null; upd[`booked/${editKey}`] = null; }
   try{ await update(ref(db, ROOT), upd); toast("Salvato"); closeEditor(); }
   catch(e){ console.error(e); toast("Errore nel salvataggio"); }
 }
@@ -435,10 +468,15 @@ document.addEventListener("click", e=>{
     a.download = `patagonia_${keyD(n)}_${String(n.getHours()).padStart(2,"0")}${String(n.getMinutes()).padStart(2,"0")}.json`;
     a.click(); return;
   }
-  if(!e.target.closest("[data-book],[data-del],[data-idea],[data-idel],[data-ldel],#ideaAdd,#linkAdd,#todoAdd")) return;
+  if(!e.target.closest("[data-st],[data-del],[data-idea],[data-idel],[data-ldel],#ideaAdd,#linkAdd,#todoAdd")) return;
   if(!needDb()) return;
-  const bk = e.target.closest("[data-book]");
-  if(bk){ const d=trip.days.find(x=>x.key===bk.dataset.book); if(d && !d.actDetail) set(ref(db,`${ROOT}/booked/${d.key}`), data.booked[d.key]?null:true); return; }
+  const st = e.target.closest("[data-st]");
+  if(st){
+    const d = trip.days.find(x=>x.key===st.dataset.st); if(!d) return;
+    const next = NEXT_STATUS[statusOf(d)];
+    set(ref(db,`${ROOT}/trip/days/${d.key}/actStatus`), next).then(()=>toast(STATUS[next].label));
+    return;
+  }
   const del = e.target.closest("[data-del]");
   if(del){ remove(ref(db,`${ROOT}/todos/${del.dataset.del}`)); return; }
   const idea = e.target.closest("[data-idea]");
@@ -461,10 +499,9 @@ document.addEventListener("click", e=>{
   if(e.target.closest("#todoAdd")){ addTodo($("#todoIn").value); $("#todoIn").value=""; }
 });
 document.addEventListener("change", e=>{
-  if(!e.target.dataset.todo && !e.target.dataset.bk) return;
+  if(!e.target.dataset.todo) return;
   if(!needDb()){ renderTodo(); return; }
-  if(e.target.dataset.todo) update(ref(db,`${ROOT}/todos/${e.target.dataset.todo}`),{done:e.target.checked});
-  if(e.target.dataset.bk) set(ref(db,`${ROOT}/booked/${e.target.dataset.bk}`), e.target.checked?true:null);
+  update(ref(db,`${ROOT}/todos/${e.target.dataset.todo}`),{done:e.target.checked});
 });
 $("#todoIn").addEventListener("keydown",e=>{ if(e.key==="Enter"){ addTodo(e.target.value); e.target.value=""; e.target.blur(); } });
 

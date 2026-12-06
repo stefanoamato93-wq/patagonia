@@ -14,11 +14,15 @@ a top-level `patagonia` node is denied by the rules). Everything is edited from 
   flight, flightNote, activity, meet, actDetail, cost}` (all strings).
   - `flight` format: `FCO-EZE 18:15-4:40` (arrival earlier than departure = +1 day).
   - `cost` = EUR per person; the first number is summed (e.g. "100 senza giro / 500 con" counts 100).
-  - `actDetail` filled = activity counts as booked.
+  - `actStatus` = activity status (v3): `ok` = paid and confirmed (green), `pending` = chosen but to pay
+    or confirm (yellow), `choose` = still to choose (red). Set it by tapping the status tag (cycles red -> yellow -> green)
+    or in the day editor ("Stato"). If empty, a default is guessed: booking detail (`actDetail`), "non serve prenotare"
+    or an old `booked` flag = ok; activity written = pending; no activity = choose.
+  - A day shows an activity row if it has an activity, or it is a free day (hotel, no flight): then it shows red "Attività da scegliere".
 - `trip/ideas/{id}` = `{text, group}` (group = zone, UPPERCASE, e.g. USHUAIA).
 - `trip/links/{id}` = `{label, url}` (only http/https links are opened).
 - `todos/{id}` = `{text, group, done, created}` shared to-do list.
-- `booked/{yyyy-mm-dd}` = `true` when that day's activity is booked by hand.
+- `booked/{yyyy-mm-dd}` = legacy v2 flag, only read as "ok" when `actStatus` is empty; no longer written.
 
 Flights and hotel stays are derived from the days (a stay = consecutive nights in the same hotel + booking nr).
 The last synced copy is kept in `localStorage` (`patagonia_data_v2`), so the page opens at once and offline.
@@ -28,16 +32,16 @@ To restore it: PUT the file to `.../taskApp/patagonia/trip.json` (overwrites the
 Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.json`.
 
 ## Screens
-- **Giorni**: one card per day (flight, hotel with map link, activity with meeting point map link, cost,
-  "da prenotare" / "prenotato" tag, tap to toggle). Today is highlighted and scrolled to; past days are dimmed.
+- **Giorni**: one card per day (flight, hotel with map link, activity with meeting point map link, cost).
+  The activity row is coloured by status (green / yellow / red) with a tag; tap the tag to change it. Today is highlighted and scrolled to; past days are dimmed.
   ✏️ on a day opens the editor (all fields, change date, delete, "copy hotel from the day before").
   "+ Aggiungi giorno" at the bottom (date defaults to the day after the last one).
   "GYG" in the activity text becomes a GetYourGuide search link. Tap any code to copy it.
 - **Voli**: each flight with airports, times, airline and booking code; ✏️ opens that day.
 - **Hotel**: stays grouped by consecutive nights with check-in/out.
-- **Da fare**: shared to-do list (add, tick, delete) + list of activities to book/confirm.
+- **Da fare**: shared to-do list (add, tick, delete) + "Stato attività": activities grouped red, yellow, green.
 - **Info**: activity costs per person, ideas (add / delete / "+ Da fare"), useful links (add / delete), backup download.
-- Header: countdown / day X of N / total activity cost per person.
+- Header: countdown / day X of N / total activity cost per person / count of green, yellow, red activities.
 
 ## Loading
 - Firebase is loaded with a dynamic `import()` after the cached data renders, so a slow CDN never leaves the page blank.
@@ -52,5 +56,6 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
 - Version shown at the bottom of Info (`APP_VERSION`).
 
 ## Changelog
+- v3 (6 Dec 2026): activity status in three colours (green paid+confirmed, yellow to pay/confirm, red to choose), replaces the booked flag.
 - v2 (6 Dec 2026): self-sustained. Data moved from the Google Sheet to Firebase; day editor, ideas and links editable on the site; JSON backup download.
 - v1 (6 Dec 2026): first version, read live from the Google Sheet.
