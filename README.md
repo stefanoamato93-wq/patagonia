@@ -42,8 +42,8 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
 - **Hotel**: stays grouped by consecutive nights with check-in/out.
 - **Da fare**: shared to-do list (add, tick, delete) + "Stato attività": "Ordina: Colore | Giorno" chips.
   Colore = grouped red, yellow, green; Giorno = one list in date order with a colour dot. The choice is kept per device
-  (`localStorage` `patagonia_sort`). Tapping an activity's text switches to Giorni, scrolls to that day and opens its editor
-  (the status tag still cycles the colour).
+  (`localStorage` `patagonia_sort`). Tapping an activity's text opens that day's editor on top of Da fare; saving or closing it
+  (backdrop tap included) leaves you in Da fare at the same position (the status tag still cycles the colour).
 - **Info**: activity costs per person, ideas (add / delete / "+ Da fare"), useful links (add / delete), backup download.
 - Header: countdown / day X of N / total activity cost per person / count of green, yellow, red activities.
 
@@ -61,6 +61,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v3.4 (6 Dec 2026): editor opened from Da fare no longer jumps to Giorni; closing it stays in Da fare.
 - v3.3 (6 Dec 2026): version number shown in the header.
 - v3.2 (6 Dec 2026): Da fare -> tap an activity to open that day's editor in Giorni.
 - v3.1 (6 Dec 2026): Da fare -> Stato attività can be sorted by colour or by day. A cost of 0 is shown ("€ 0 a persona");

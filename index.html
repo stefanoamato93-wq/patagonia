@@ -164,7 +164,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v3.3";
+const APP_VERSION = "v3.4";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -474,16 +474,9 @@ function addTodo(text, group=""){
 document.addEventListener("click", e=>{
   const c = e.target.closest("[data-copy]");
   if(c){ navigator.clipboard?.writeText(c.dataset.copy).then(()=>toast("Copiato: "+c.dataset.copy)); return; }
-  // Da fare -> tap an activity: go to that day in Giorni and open its editor
+  // Da fare -> tap an activity: open that day's editor on top of Da fare; closing it leaves you in Da fare
   const go = e.target.closest("[data-goto]");
-  if(go){
-    const key = go.dataset.goto;
-    document.querySelector('nav button[data-v="days"]').click();
-    const card = document.getElementById("d-"+key);
-    if(card){ card.scrollIntoView({block:"start"}); window.scrollBy(0,-10); }
-    openEditor(key);
-    return;
-  }
+  if(go){ openEditor(go.dataset.goto); return; }
   const so = e.target.closest("[data-sort]");
   if(so){ sortMode = so.dataset.sort; localStorage.setItem(SORT_KEY, sortMode); renderTodo(); return; }
   const ed = e.target.closest("[data-edit]");
