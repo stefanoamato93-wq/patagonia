@@ -199,7 +199,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v5.0";
+const APP_VERSION = "v5.1";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -312,8 +312,8 @@ function buildTrip(raw){
     if(!d.hotel) continue;
     const last = stays[stays.length-1];
     const prev = new Date(d.date); prev.setDate(prev.getDate()-1);
-    if(last && last.hotel===d.hotel && last.booking===d.booking && +last.lastNight===+prev){ last.nights++; last.lastNight=d.date; if(d.hotelNote) last.notes.push(d.hotelNote); if(!last.link) last.link=d.hotelLink; }
-    else stays.push({hotel:d.hotel, city:d.city, platform:d.platform, booking:d.booking, from:d.date, lastNight:d.date, nights:1, notes:d.hotelNote?[d.hotelNote]:[], link:d.hotelLink});
+    if(last && last.hotel===d.hotel && last.booking===d.booking && +last.lastNight===+prev){ last.nights++; last.lastNight=d.date; last.keys.push(d.key); if(d.hotelNote) last.notes.push(d.hotelNote); if(!last.link) last.link=d.hotelLink; }
+    else stays.push({hotel:d.hotel, city:d.city, platform:d.platform, booking:d.booking, from:d.date, lastNight:d.date, nights:1, keys:[d.key], notes:d.hotelNote?[d.hotelNote]:[], link:d.hotelLink});
   }
   stays.forEach(s=>{ s.to=new Date(s.lastNight); s.to.setDate(s.to.getDate()+1); });
   const flights = days.filter(d=>d.flight).map(d=>{
@@ -473,8 +473,8 @@ function renderFlights(){
 }
 
 function renderHotels(){
-  $("#v-hotels").innerHTML = trip.stays.map(s=>`<div class="card"><div class="dhead">
-    <div class="dcity">${esc(s.city)}</div><div class="dnum">${s.nights} ${s.nights===1?"notte":"notti"}</div></div>
+  $("#v-hotels").innerHTML = trip.stays.map((s,i)=>`<div class="card"><div class="dhead">
+    <div class="dcity">${esc(s.city)}</div><div class="dnum">${s.nights} ${s.nights===1?"notte":"notti"}<button class="edit" data-stay="${i}" aria-label="Modifica hotel">${IC.edit}</button></div></div>
     <div class="row"><div class="ico h">${IC.bed}</div><div class="rt">
       <div class="t"><a href="${maps(s.hotel+" "+s.city)}" target="_blank" rel="noopener">${esc(s.hotel)}</a></div>
       <div class="m">Check-in ${fmtD(s.from)} · Check-out ${fmtD(s.to)}</div>
@@ -584,7 +584,7 @@ function formValues(){
   return v;
 }
 function openEditor(key){
-  editKey = key || null;
+  editKey = key || null; editStay = null;
   const raw = key ? (data.trip.days||{})[key] || {} : {};
   const d = key ? trip.days.find(x=>x.key===key) : null;
   let defDate = key;
@@ -638,9 +638,35 @@ async function moveActivity(block, toKey){
     toast(`Spostata a ${fmtD(fromKey(toKey))}`);
   }catch(e){ console.error(e); toast("Errore nello spostamento"); }
 }
-function closeEditor(){ $("#editor").classList.remove("on"); document.body.classList.remove("modal-open"); hideConfirm(); editKey=null; }
+function closeEditor(){ $("#editor").classList.remove("on"); document.body.classList.remove("modal-open"); hideConfirm(); editKey=null; editStay=null; }
 const dirty = () => $("#editor").classList.contains("on") && JSON.stringify(formValues()) !== editSnap;
+// v5.1: hotel editor from the Hotel tab. Name, platform, booking nr and link apply to every night of the stay;
+// the note is the first night's note.
+let editStay = null;
+const STAY_FORM = [["hotel","Hotel"],["platform","Piattaforma","",true],["booking","N. prenotazione","",true],["hotelLink","Link hotel (https://…)","url"],["hotelNote","Note hotel (prima notte)","area"]];
+function openStayEditor(i){
+  const s = trip.stays[i]; if(!s) return;
+  editStay = s; editKey = null;
+  const first = trip.days.find(x=>x.key===s.keys[0]) || {};
+  const nights = s.keys.map(k=>fmtD(fromKey(k))).join(", ");
+  $("#sheet").innerHTML = `<h3>Modifica hotel</h3><div class="m" style="margin-bottom:6px">${esc(s.city)} · ${s.nights} ${s.nights===1?"notte":"notti"} (${esc(nights)})</div>
+    ${fieldsHTML(STAY_FORM, f => first[f] || "")}
+    <div class="sbar"><button class="btn ghost" id="eCancel">Chiudi</button><button class="btn" id="eSave">Salva</button></div>`;
+  editSnap = JSON.stringify(formValues());
+  $("#editor").classList.add("on"); document.body.classList.add("modal-open");
+}
+async function saveStay(){
+  if(!needDb()) return;
+  const v = formValues(), upd = {};
+  editStay.keys.forEach((k,n) => {
+    ["hotel","platform","booking","hotelLink"].forEach(f => upd[`trip/days/${k}/${f}`] = v[f] || "");
+    if(n===0) upd[`trip/days/${k}/hotelNote`] = v.hotelNote || "";
+  });
+  try{ await update(ref(db, ROOT), upd); toast("Hotel salvato"); closeEditor(); }
+  catch(e){ console.error(e); toast("Errore nel salvataggio"); }
+}
 async function saveEditor(){
+  if(editStay) return saveStay();
   if(!needDb()) return;
   const v = formValues();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date)){ toast("Metti una data"); return; }
@@ -739,6 +765,8 @@ document.addEventListener("click", e=>{
   if(go){ openEditor(go.dataset.goto); return; }
   const so = e.target.closest("[data-sort]");
   if(so){ sortMode = so.dataset.sort; localStorage.setItem(SORT_KEY, sortMode); renderTodo(); return; }
+  const sty = e.target.closest("[data-stay]");
+  if(sty){ openStayEditor(+sty.dataset.stay); return; }
   const ed = e.target.closest("[data-edit]");
   if(ed){ openEditor(ed.dataset.edit); return; }
   if(e.target.closest("#exportBtn")){
