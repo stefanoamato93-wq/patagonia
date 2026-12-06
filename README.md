@@ -77,6 +77,8 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v5.2 (6 Dec 2026): the hotel name (day cards, Hotel tab, editor Link section) opens the saved `hotelLink`
+  (`hotelUrl()`); only without a link it falls back to a Google Maps search. No separate hotel link row any more.
 - v5.1 (6 Dec 2026): pencil on each stay in the Hotel tab opens a hotel editor (`openStayEditor` / `saveStay`):
   name, platform, booking nr and link are written to every night of the stay; the note goes to the first night.
 - v5.0 (6 Dec 2026): all emoji replaced by simple line SVG icons (`IC`): title, bottom bar, flight/hotel/activity rows,

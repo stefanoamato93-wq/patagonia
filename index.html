@@ -199,7 +199,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v5.1";
+const APP_VERSION = "v5.2";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -354,8 +354,8 @@ function dayLinks(d){
   const out = [];
   const urls = (s, name) => (String(s||"").match(URL_RE)||[]).forEach(u => out.push({icon:IC.link,
     label:(name?name+" · ":"") + u.replace(/^https?:\/\/(www\.)?/,""), url:u}));
-  if(d.hotel) out.push({icon:IC.bed, label:d.hotel, url:maps(d.hotel+" "+d.city)});
-  DAY_FIELDS.filter(f=>f!=="extraLinks").forEach(f => urls(d[f], f==="hotelLink"?"Link hotel":f==="flightLink"?"Link volo":""));
+  if(d.hotel) out.push({icon:IC.bed, label:d.hotel, url:hotelUrl(d)});
+  DAY_FIELDS.filter(f=>f!=="extraLinks" && f!=="hotelLink").forEach(f => urls(d[f], f==="hotelLink"?"Link hotel":f==="flightLink"?"Link volo":""));
   extraLinkList(d.extraLinks).forEach(l => out.push({icon:IC.link, label:l.label, url:l.url}));
   d.acts.forEach(a => {
     const n = d.acts.length > 1 ? " – " + actTitle(a).slice(0,30) : "";
@@ -381,6 +381,8 @@ function statusTag(a){
 }
 // a note that says it is confirmed (e.g. "Checkin anticipato confermato") is green, any other note stays yellow
 const noteHTML = n => n ? `<div class="note${/confermat|confirmed/i.test(n) && !/non confermat|da confermare/i.test(n) ? " ok" : ""}">${esc(n)}</div>` : "";
+// hotel name opens the saved hotel link (v5.2); without one, a Google Maps search
+const hotelUrl = d => /^https?:\/\//i.test(clean(d.hotelLink)) ? clean(d.hotelLink) : maps(d.hotel+" "+(d.city||""));
 const sumCost = list => list.reduce((s,a)=>s+(a.costNum||0),0);
 
 // v4.3: the header shows only title + version (Stefano removed the subtitle and pills).
@@ -447,9 +449,9 @@ function renderDays(){
       <div class="m">${esc(f.airline)}${f.code?` · <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span>`:""}</div>
       ${f.note?`${noteHTML(f.note)}`:""}${linkBtn(d.flightLink)}</div></div>`);
     if(d.hotel) parts.push(`<div class="row"><div class="ico h">${IC.bed}</div><div class="rt">
-      <div class="t"><a href="${maps(d.hotel+" "+d.city)}" target="_blank" rel="noopener">${esc(d.hotel)}</a></div>
+      <div class="t"><a href="${esc(hotelUrl(d))}" target="_blank" rel="noopener">${esc(d.hotel)}</a></div>
       <div class="m">${esc(d.platform)}${d.booking?` · <span class="code" data-copy="${esc(d.booking)}">${esc(d.booking)}</span>`:""}</div>
-      ${d.hotelNote?`${noteHTML(d.hotelNote)}`:""}${linkBtn(d.hotelLink)}</div></div>`);
+      ${d.hotelNote?`${noteHTML(d.hotelNote)}`:""}</div></div>`);
     d.slots.forEach(a => parts.push(actRowHTML(a)));
     const xl = extraLinkList(d.extraLinks);
     if(xl.length) parts.push(`<div class="row"><div class="ico">${IC.link}</div><div class="rt">${xl.map(l=>`<div class="m"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></div>`).join("")}</div></div>`);
@@ -476,10 +478,10 @@ function renderHotels(){
   $("#v-hotels").innerHTML = trip.stays.map((s,i)=>`<div class="card"><div class="dhead">
     <div class="dcity">${esc(s.city)}</div><div class="dnum">${s.nights} ${s.nights===1?"notte":"notti"}<button class="edit" data-stay="${i}" aria-label="Modifica hotel">${IC.edit}</button></div></div>
     <div class="row"><div class="ico h">${IC.bed}</div><div class="rt">
-      <div class="t"><a href="${maps(s.hotel+" "+s.city)}" target="_blank" rel="noopener">${esc(s.hotel)}</a></div>
+      <div class="t"><a href="${esc(hotelUrl({hotel:s.hotel, city:s.city, hotelLink:s.link}))}" target="_blank" rel="noopener">${esc(s.hotel)}</a></div>
       <div class="m">Check-in ${fmtD(s.from)} · Check-out ${fmtD(s.to)}</div>
       <div class="m">${esc(s.platform)}${s.booking?` · <span class="code" data-copy="${esc(s.booking)}">${esc(s.booking)}</span>`:""}</div>
-      ${s.notes.map(noteHTML).join("")}${linkBtn(s.link)}</div></div></div>`).join("")
+      ${s.notes.map(noteHTML).join("")}</div></div></div>`).join("")
     || `<div class="card m">Nessun hotel. Aggiungilo con la matita su un giorno.</div>`;
 }
 
