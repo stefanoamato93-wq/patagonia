@@ -32,6 +32,10 @@ Rule: every change to this app updates this README in the same commit.
 - **Info**: activity costs per person, ideas not yet booked (+ Da fare adds them to the list), useful links, link to the sheet.
 - Header: countdown / day X of N / total activity cost per person.
 
+## Loading
+- Firebase is loaded with a dynamic `import()` after the itinerary renders, so a slow CDN never leaves the page blank.
+  Until it is ready, to-do/booked taps show "Attendi, carico la lista…".
+
 ## Conventions
 - No zoom on double tap (viewport `maximum-scale=1, user-scalable=no` + `touch-action: manipulation`, inputs 16px).
 - Icon set: `favicon.svg` (source), `icon-192/512.png`, `icon-180.png` (apple-touch), `manifest.webmanifest`.

@@ -117,9 +117,8 @@ nav button.on{color:var(--accent)}
 <div class="toast" id="toast"></div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase, ref, push, update, remove, set, onValue }
-  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+// Firebase loads in the background (dynamic import), so the itinerary shows even if the CDN is slow.
+let db = null, ref, push, update, remove, set, onValue;
 
 const APP_VERSION = "v1";
 const SHEET_ID = "1dOBH2y8Riv4jWdyWjpuBGiWFsr9d6yeNCIdzvQlg1GQ";
@@ -162,7 +161,6 @@ const firebaseConfig = {
   messagingSenderId: "594673376000",
   appId: "1:594673376000:web:e554686a4fe4f860b9b1e5"
 };
-const db = getDatabase(initializeApp(firebaseConfig));
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
 
 // ---------- helpers ----------
@@ -380,6 +378,7 @@ document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()
 document.addEventListener("click", e=>{
   const c = e.target.closest("[data-copy]");
   if(c){ navigator.clipboard?.writeText(c.dataset.copy).then(()=>toast("Copiato: "+c.dataset.copy)); return; }
+  if(!db && e.target.closest("[data-book],[data-del],[data-idea]")){ toast("Attendi, carico la lista…"); return; }
   const bk = e.target.closest("[data-book]");
   if(bk){ const d=trip.days.find(x=>x.key===bk.dataset.book); if(d && !d.actDetail) set(ref(db,`${ROOT}/booked/${d.key}`), shared.booked[d.key]?null:true); return; }
   const del = e.target.closest("[data-del]");
@@ -388,11 +387,12 @@ document.addEventListener("click", e=>{
   if(idea){ addTodo(idea.dataset.idea, idea.dataset.g); toast("Aggiunto a Da fare"); return; }
 });
 document.addEventListener("change", e=>{
+  if(!db){ toast("Attendi, carico la lista…"); renderTodo(); return; }
   if(e.target.dataset.todo) update(ref(db,`${ROOT}/todos/${e.target.dataset.todo}`),{done:e.target.checked});
   if(e.target.dataset.bk) set(ref(db,`${ROOT}/booked/${e.target.dataset.bk}`), e.target.checked?true:null);
 });
 function addTodo(text, group=""){
-  text = clean(text); if(!text) return;
+  text = clean(text); if(!text || !db) return;
   push(ref(db,`${ROOT}/todos`),{text, group, done:false, created:Date.now()});
 }
 $("#todoAdd").addEventListener("click",()=>{ addTodo($("#todoIn").value); $("#todoIn").value=""; });
@@ -419,12 +419,19 @@ fetch(SHEET_CSV + "&_=" + Date.now()).then(r=>{ if(!r.ok) throw new Error(r.stat
   })
   .catch(()=>{ $("#status").textContent = "Foglio non raggiungibile · uso i dati salvati"; });
 
-onValue(ref(db, ROOT), snap=>{
-  const v = snap.val() || {};
-  shared = {todos:v.todos||{}, booked:v.booked||{}};
-  sharedReady = true;
-  if(trip){ renderTodo(); renderDays(); }
-});
+Promise.all([
+  import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+  import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js")
+]).then(([fa, fd])=>{
+  ({ref, push, update, remove, set, onValue} = fd);
+  db = fd.getDatabase(fa.initializeApp(firebaseConfig));
+  onValue(ref(db, ROOT), snap=>{
+    const v = snap.val() || {};
+    shared = {todos:v.todos||{}, booked:v.booked||{}};
+    sharedReady = true;
+    if(trip){ renderTodo(); renderDays(); }
+  });
+}).catch(err=>{ console.error(err); toast("Lista condivisa non raggiungibile"); });
 </script>
 </body>
 </html>
