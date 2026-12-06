@@ -182,7 +182,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v4.3";
+const APP_VERSION = "v4.4";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -507,6 +507,8 @@ function actBlockHTML(a){
       <button class="btn ghost mv" data-amove="up" aria-label="Sposta su">↑</button>
       <button class="btn ghost mv" data-amove="down" aria-label="Sposta giù">↓</button>
       <button class="btn danger" data-arem="${i}" style="padding:5px 10px;font-size:13px">Rimuovi</button></span></div>
+    ${editKey ? `<div class="fld"><select data-amoveto class="moveto"><option value="">↪ Sposta in un altro giorno…</option>${
+      trip.days.filter(x=>x.key!==editKey).map(x=>`<option value="${x.key}">${fmtD(x.date)} · ${esc(x.city)}</option>`).join("")}</select></div>` : ""}
     ${fieldsHTML(ACT_FORM, f => f==="actStatus" ? st : (a[f]||""), i)}</div>`;
 }
 function formValues(){
@@ -541,6 +543,39 @@ function openEditor(key){
   editSnap = JSON.stringify(formValues());
   $("#editor").classList.add("on"); document.body.classList.add("modal-open");
 }
+// Update entries that turn a legacy single-activity day (v1-v3 fields on the day) into acts/a0.
+function legacyToActs(key){
+  const raw = (data.trip.days||{})[key] || {};
+  if(raw.acts || !ACT_FIELDS.some(f => clean(raw[f]))) return {};
+  const x = {order:0}; ACT_FIELDS.forEach(f => x[f] = clean(raw[f]));
+  if(!x.actStatus && data.booked?.[key]) x.actStatus = "ok";
+  const upd = {[`trip/days/${key}/acts/a0`]: x, [`booked/${key}`]: null};
+  ACT_FIELDS.forEach(f => upd[`trip/days/${key}/${f}`] = null);
+  return upd;
+}
+// Move one activity block of the open editor to another day, at once (the rest of the form stays as it is).
+async function moveActivity(block, toKey){
+  if(!needDb()) return;
+  const a = {}; block.querySelectorAll("[data-f]").forEach(el => a[el.dataset.f] = clean(el.value));
+  const target = trip.days.find(x=>x.key===toKey);
+  const x = {order: (target?.acts.length || 0)}; ACT_FIELDS.forEach(f => x[f] = a[f] || "");
+  const upd = {...legacyToActs(toKey), ...legacyToActs(editKey)};
+  upd[`trip/days/${toKey}/acts/${newActId()}`] = x;
+  const id = block.dataset.aid;
+  if(id){
+    // the source may just have been converted from legacy: then its copy is acts/a0
+    if(upd[`trip/days/${editKey}/acts/a0`] && id==="a0") delete upd[`trip/days/${editKey}/acts/a0`];
+    else upd[`trip/days/${editKey}/acts/${id}`] = null;
+  }
+  try{
+    await update(ref(db, ROOT), upd);
+    block.remove();
+    // the moved block no longer counts as an unsaved change
+    const snap = JSON.parse(editSnap); snap.acts = (snap.acts||[]).filter(s => !id || s.id !== id); editSnap = JSON.stringify(snap);
+    if(!document.querySelector("#sheet [data-ablock]")) $("#actList").insertAdjacentHTML("beforeend", actBlockHTML({id:"", actStatus:"choose"}));
+    toast(`Spostata a ${fmtD(fromKey(toKey))}`);
+  }catch(e){ console.error(e); toast("Errore nello spostamento"); }
+}
 function closeEditor(){ $("#editor").classList.remove("on"); document.body.classList.remove("modal-open"); hideConfirm(); editKey=null; }
 const dirty = () => $("#editor").classList.contains("on") && JSON.stringify(formValues()) !== editSnap;
 async function saveEditor(){
@@ -572,6 +607,14 @@ function askDiscard(onSave, onDiscard){
   $("#cDiscard").onclick = ()=>{ hideConfirm(); onDiscard(); };
 }
 $("#confirmModal").addEventListener("click", e=>{ if(e.target.id==="confirmModal") hideConfirm(); });
+$("#editor").addEventListener("change", e=>{
+  const sel = e.target.closest("[data-amoveto]");
+  if(!sel || !sel.value) return;
+  const block = sel.closest("[data-ablock]"), to = sel.value;
+  const txt = clean(block.querySelector('[data-f="activity"]').value) || "questa attività";
+  if(confirm(`Spostare "${txt.slice(0,40)}" a ${fmtD(fromKey(to))}?`)) moveActivity(block, to);
+  else sel.value = "";
+});
 $("#editor").addEventListener("click", e=>{
   if(e.target.id==="editor"){ dirty() ? askDiscard(saveEditor, closeEditor) : closeEditor(); return; }
   if(e.target.id==="eCancel"){ dirty() ? askDiscard(saveEditor, closeEditor) : closeEditor(); return; }

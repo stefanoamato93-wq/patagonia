@@ -74,6 +74,9 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v4.4 (6 Dec 2026): each activity block in the editor has "↪ Sposta in un altro giorno…": pick a day, confirm, and the
+  activity moves at once (`moveActivity`, appended at the end of the target day; legacy days are converted to `acts` first
+  via `legacyToActs`). The rest of the open form is untouched.
 - v4.3 (6 Dec 2026): header shows only "Patagonia" + version (subtitle, countdown, costs and colour counts removed;
   `renderHeader` skips when `#sub` is missing). Each day card starts with a date badge on the left (weekday, day, month;
   filled in accent colour on today), city and "Giorno N" next to it, ✏️ on the right.
