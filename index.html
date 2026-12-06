@@ -118,7 +118,7 @@ nav button.on{color:var(--accent)}
 </head>
 <body>
 <header>
-  <h1>🏔️ Patagonia</h1>
+  <h1>🏔️ Patagonia <span id="ver" style="font-size:12px;font-weight:500;color:var(--muted);vertical-align:3px"></span></h1>
   <div class="sub" id="sub">Caricamento…</div>
   <div class="count" id="count"></div>
 </header>
@@ -164,7 +164,8 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v3.2";
+const APP_VERSION = "v3.3";
+document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
 const firebaseConfig = {

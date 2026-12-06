@@ -57,9 +57,11 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   (`askDiscard` + `#confirmModal`); with no edits it just closes.
 - Icon set: `favicon.svg` (source), `icon-192/512.png`, `icon-180.png` (apple-touch), `manifest.webmanifest`.
   Re-render PNGs with `_render_icons.ps1`.
-- Version shown at the bottom of Info (`APP_VERSION`).
+- Version (`APP_VERSION`) is shown next to the title in the header and at the bottom of Info.
+  Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v3.3 (6 Dec 2026): version number shown in the header.
 - v3.2 (6 Dec 2026): Da fare -> tap an activity to open that day's editor in Giorni.
 - v3.1 (6 Dec 2026): Da fare -> Stato attività can be sorted by colour or by day. A cost of 0 is shown ("€ 0 a persona");
   only an empty cost is hidden.
