@@ -5,41 +5,52 @@ Live: https://stefanoamato93-wq.github.io/patagonia/
 
 Rule: every change to this app updates this README in the same commit.
 
-## Data
-- **Itinerary = the Google Sheet** `1dOBH2y8Riv4jWdyWjpuBGiWFsr9d6yeNCIdzvQlg1GQ` (gid 0, shared "anyone with link").
-  The page reads it live on every open via `.../export?format=csv&gid=0` (CORS ok).
-  Do NOT use the `gviz/tq` CSV: it drops mixed text/number cells (e.g. "100 senza giro ... / 500 con").
-  Edit the sheet, then reload the site. Last good CSV is cached in `localStorage` (`patagonia_sheet_csv`);
-  `FALLBACK_CSV` in `index.html` is a 6 Dec 2026 snapshot used only if nothing else works.
-- Sheet columns (by position): 0 Date (d/m/yyyy), 1 city, 2 hotel, 3 platform, 4 booking nr, 5 hotel note,
-  6 airline, 7 flight booking code, 8 flight `AAA-BBB hh.mm-hh.mm` (colon times), 9 flight note, 10 activity,
-  11 meeting point, 12 activity booking detail, 13 cost EUR per person (first number is summed).
-  Rows after the dates: col 2 and col 5 = ideas not yet booked (UPPERCASE cell = group title);
-  any cell with a URL = link (label = cell before it); "Viaggiare sicuri" row opens the viaggiaresicuri ARG page.
-- **Shared state = Firebase RTDB** `groceries-d6616`, node `taskApp/patagonia` (open, no sign-in, same rules as the Tasks app;
-  a top-level `patagonia` node is denied by the rules):
-  - `todos/{id}` = `{text, group, done, created}`
-  - `booked/{yyyy-mm-dd}` = `true` when that day's activity is booked.
-  An activity with a booking detail in column 12 counts as booked automatically.
+## Data (self-sustained, Firebase only)
+Since v2 the site does NOT read the Google Sheet any more. All data lives in **Firebase RTDB**
+`groceries-d6616`, node `taskApp/patagonia` (open, no sign-in, same rules as the Tasks app;
+a top-level `patagonia` node is denied by the rules). Everything is edited from the site.
+
+- `trip/days/{yyyy-mm-dd}` = `{city, hotel, platform, booking, hotelNote, airline, flightCode,
+  flight, flightNote, activity, meet, actDetail, cost}` (all strings).
+  - `flight` format: `FCO-EZE 18:15-4:40` (arrival earlier than departure = +1 day).
+  - `cost` = EUR per person; the first number is summed (e.g. "100 senza giro / 500 con" counts 100).
+  - `actDetail` filled = activity counts as booked.
+- `trip/ideas/{id}` = `{text, group}` (group = zone, UPPERCASE, e.g. USHUAIA).
+- `trip/links/{id}` = `{label, url}` (only http/https links are opened).
+- `todos/{id}` = `{text, group, done, created}` shared to-do list.
+- `booked/{yyyy-mm-dd}` = `true` when that day's activity is booked by hand.
+
+Flights and hotel stays are derived from the days (a stay = consecutive nights in the same hotel + booking nr).
+The last synced copy is kept in `localStorage` (`patagonia_data_v2`), so the page opens at once and offline.
+
+Seeded on 6 Dec 2026 from the old Google Sheet; that seed is kept as `backup_trip_2026-12-06_1610.json`.
+To restore it: PUT the file to `.../taskApp/patagonia/trip.json` (overwrites the trip data, not todos/booked).
+Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.json`.
 
 ## Screens
 - **Giorni**: one card per day (flight, hotel with map link, activity with meeting point map link, cost,
   "da prenotare" / "prenotato" tag, tap to toggle). Today is highlighted and scrolled to; past days are dimmed.
+  ✏️ on a day opens the editor (all fields, change date, delete, "copy hotel from the day before").
+  "+ Aggiungi giorno" at the bottom (date defaults to the day after the last one).
   "GYG" in the activity text becomes a GetYourGuide search link. Tap any code to copy it.
-- **Voli**: each flight with airports, times (+1 when overnight), airline and booking code.
+- **Voli**: each flight with airports, times, airline and booking code; ✏️ opens that day.
 - **Hotel**: stays grouped by consecutive nights with check-in/out.
 - **Da fare**: shared to-do list (add, tick, delete) + list of activities to book/confirm.
-- **Info**: activity costs per person, ideas not yet booked (+ Da fare adds them to the list), useful links, link to the sheet.
+- **Info**: activity costs per person, ideas (add / delete / "+ Da fare"), useful links (add / delete), backup download.
 - Header: countdown / day X of N / total activity cost per person.
 
 ## Loading
-- Firebase is loaded with a dynamic `import()` after the itinerary renders, so a slow CDN never leaves the page blank.
-  Until it is ready, to-do/booked taps show "Attendi, carico la lista…".
+- Firebase is loaded with a dynamic `import()` after the cached data renders, so a slow CDN never leaves the page blank.
+  Until it is connected, edit taps show "Attendi, mi collego…".
 
 ## Conventions
 - No zoom on double tap (viewport `maximum-scale=1, user-scalable=no` + `touch-action: manipulation`, inputs 16px).
+- Editor dismissal: tapping the backdrop or Chiudi with unsaved edits asks Salva / Continua a modificare / Annulla modifiche
+  (`askDiscard` + `#confirmModal`); with no edits it just closes.
 - Icon set: `favicon.svg` (source), `icon-192/512.png`, `icon-180.png` (apple-touch), `manifest.webmanifest`.
+  Re-render PNGs with `_render_icons.ps1`.
 - Version shown at the bottom of Info (`APP_VERSION`).
 
 ## Changelog
-- v1 (6 Dec 2026): first version.
+- v2 (6 Dec 2026): self-sustained. Data moved from the Google Sheet to Firebase; day editor, ideas and links editable on the site; JSON backup download.
+- v1 (6 Dec 2026): first version, read live from the Google Sheet.

@@ -1,0 +1,250 @@
+{
+ "days": {
+  "2026-12-30": {
+   "city": "Aereo",
+   "hotel": "",
+   "platform": "",
+   "booking": "",
+   "hotelNote": "",
+   "airline": "Aerolinas Argentinas",
+   "flightCode": "OXMUIA",
+   "flight": "FCO-EZE 18:15-4:40",
+   "flightNote": "",
+   "activity": "",
+   "meet": "",
+   "actDetail": "",
+   "cost": ""
+  },
+  "2026-12-31": {
+   "city": "Buenos Aires",
+   "hotel": "Patios de san Telmo",
+   "platform": "Booking",
+   "booking": "6197159795",
+   "hotelNote": "Chiedere Check-in anticipato",
+   "airline": "",
+   "flightCode": "",
+   "flight": "",
+   "flightNote": "",
+   "activity": "Cena",
+   "meet": "",
+   "actDetail": "",
+   "cost": ""
+  },
+  "2027-01-01": {
+   "city": "El Calafate",
+   "hotel": "Konke Calafate Hotel",
+   "platform": "Booking",
+   "booking": "5489376330",
+   "hotelNote": "Checkin anticipato confermato",
+   "airline": "Aerolinas Argentinas",
+   "flightCode": "KCEAZQ",
+   "flight": "AEP-FTE 5:10-8:30",
+   "flightNote": "",
+   "activity": "Lago Argentino - Non serve Prenotare (30min a piedi)",
+   "meet": "",
+   "actDetail": "",
+   "cost": "0"
+  },
+  "2027-01-02": {
+   "city": "El Calafate",
+   "hotel": "Konke Calafate Hotel",
+   "platform": "Booking",
+   "booking": "5489376330",
+   "hotelNote": "",
+   "airline": "",
+   "flightCode": "",
+   "flight": "",
+   "flightNote": "",
+   "activity": "Bosque Petrificado - GYG",
+   "meet": "",
+   "actDetail": "",
+   "cost": "200"
+  },
+  "2027-01-03": {
+   "city": "El Calafate",
+   "hotel": "Konke Calafate Hotel",
+   "platform": "Booking",
+   "booking": "5489376330",
+   "hotelNote": "",
+   "airline": "",
+   "flightCode": "",
+   "flight": "",
+   "flightNote": "",
+   "activity": "Perito Moreno",
+   "meet": "Oficina H&A - Av. Libertador 935 7:00",
+   "actDetail": "Hielo & Aventura 751822",
+   "cost": "228"
+  },
+  "2027-01-04": {
+   "city": "Ushuaia",
+   "hotel": "Aunaisin - Apartamento con excelentes vistas",
+   "platform": "Booking",
+   "booking": "6447492097",
+   "hotelNote": "",
+   "airline": "Flybondi (Trip.com)",
+   "flightCode": "RAZLHN",
+   "flight": "FTE-USH 10:30-11:50",
+   "flightNote": "",
+   "activity": "",
+   "meet": "",
+   "actDetail": "",
+   "cost": ""
+  },
+  "2027-01-05": {
+   "city": "Ushuaia",
+   "hotel": "Aunaisin - Apartamento con excelentes vistas",
+   "platform": "Booking",
+   "booking": "6447492097",
+   "hotelNote": "",
+   "airline": "",
+   "flightCode": "",
+   "flight": "",
+   "flightNote": "",
+   "activity": "Tierra del Fuego National Park + End of the World Train (scritto a hotel) - se no getyourguide: GYG",
+   "meet": "",
+   "actDetail": "",
+   "cost": "50"
+  },
+  "2027-01-06": {
+   "city": "Ushuaia",
+   "hotel": "Aunaisin - Apartamento con excelentes vistas",
+   "platform": "Booking",
+   "booking": "6447492097",
+   "hotelNote": "",
+   "airline": "",
+   "flightCode": "",
+   "flight": "",
+   "flightNote": "",
+   "activity": "Beagle Channel + Penguin Island (Isla Martillo) (scritto a hotel) - se no getyourguide GYG",
+   "meet": "",
+   "actDetail": "",
+   "cost": "100 senza giro tra i pinguini / 500 con"
+  },
+  "2027-01-07": {
+   "city": "Puerto Piramides",
+   "hotel": "Rayentray Las Restingas Hotel De Mar",
+   "platform": "Booking",
+   "booking": "6790079627",
+   "hotelNote": "",
+   "airline": "Aerolinas Argentinas",
+   "flightCode": "KEAAZK",
+   "flight": "USH-REL 9:20-11:30",
+   "flightNote": "",
+   "activity": "",
+   "meet": "",
+   "actDetail": "",
+   "cost": ""
+  },
+  "2027-01-08": {
+   "city": "Puerto Piramides",
+   "hotel": "Rayentray Las Restingas Hotel De Mar",
+   "platform": "Booking",
+   "booking": "6790079627",
+   "hotelNote": "",
+   "airline": "",
+   "flightCode": "",
+   "flight": "",
+   "flightNote": "",
+   "activity": "Wildlife tour - Punta Tombo (whatsapp) - se no getyourguide GYG",
+   "meet": "",
+   "actDetail": "",
+   "cost": "140"
+  },
+  "2027-01-09": {
+   "city": "Puerto Piramides",
+   "hotel": "Rayentray Las Restingas Hotel De Mar",
+   "platform": "Booking",
+   "booking": "6790079627",
+   "hotelNote": "",
+   "airline": "",
+   "flightCode": "",
+   "flight": "",
+   "flightNote": "",
+   "activity": "boat trip to observe marine wildlife - Punta Tombo (whatsapp)",
+   "meet": "",
+   "actDetail": "",
+   "cost": ""
+  },
+  "2027-01-10": {
+   "city": "Buenos Aires",
+   "hotel": "Awwa Suites & Spa",
+   "platform": "Booking",
+   "booking": "5376390900",
+   "hotelNote": "",
+   "airline": "Aerolinas Argentinas",
+   "flightCode": "KLOBDN",
+   "flight": "REL-AEP 14:50-16:45",
+   "flightNote": "",
+   "activity": "",
+   "meet": "",
+   "actDetail": "",
+   "cost": ""
+  },
+  "2027-01-11": {
+   "city": "Buenos Aires",
+   "hotel": "Awwa Suites & Spa",
+   "platform": "Booking",
+   "booking": "5376390900",
+   "hotelNote": "",
+   "airline": "",
+   "flightCode": "",
+   "flight": "",
+   "flightNote": "",
+   "activity": "",
+   "meet": "",
+   "actDetail": "",
+   "cost": ""
+  },
+  "2027-01-12": {
+   "city": "Aereo",
+   "hotel": "",
+   "platform": "",
+   "booking": "",
+   "hotelNote": "",
+   "airline": "Aerolinas Argentinas",
+   "flightCode": "OXMUIA",
+   "flight": "EZE-FCO 22:35-16:00",
+   "flightNote": "",
+   "activity": "",
+   "meet": "",
+   "actDetail": "",
+   "cost": ""
+  }
+ },
+ "ideas": {
+  "i01": {
+   "text": "caleta valdes",
+   "group": "PENISOLA VALDES"
+  },
+  "i02": {
+   "text": "Navigazione sul Canale di Beagle e Camminata con i Pinguini",
+   "group": "USHUAIA"
+  },
+  "i03": {
+   "text": "giorno escursione macchina",
+   "group": "PENISOLA VALDES"
+  },
+  "i04": {
+   "text": "Trekking a Laguna Esmeralda",
+   "group": "USHUAIA"
+  },
+  "i05": {
+   "text": "Esplorazione del Parco Nazionale Terra del Fuoco",
+   "group": "USHUAIA"
+  }
+ },
+ "links": {
+  "l01": {
+   "label": "Viaggiare Sicuri – Argentina",
+   "url": "https://www.viaggiaresicuri.it/find-country/country/ARG"
+  },
+  "l02": {
+   "label": "SITO PRENOTAZIONI TOUR PENISOLA VALDES",
+   "url": "https://peninsulavaldes.com/tours-and-activities"
+  },
+  "l03": {
+   "label": "RICERCHE GEMINI",
+   "url": "https://gemini.google.com/app/a24a5cd7df5f2a39"
+  }
+ }
+}
