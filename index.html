@@ -65,6 +65,10 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .act.choose .ico.a{background:rgba(239,138,138,.2)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
 .dot.ok{background:var(--green)}.dot.pending{background:var(--amber)}.dot.choose{background:var(--red)}
+.sortbar{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px}
+.chip{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
+.chip.on{background:var(--accent);color:#08202e;border-color:var(--accent);font-weight:600}
+.todo .dot{flex:0 0 9px;margin:0}
 .fld select{font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-family:inherit}
 .cost{color:var(--green);font-size:13px;white-space:nowrap}
 h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:16px 4px 8px}
@@ -160,7 +164,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v3";
+const APP_VERSION = "v3.1";
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
 const firebaseConfig = {
@@ -197,6 +201,8 @@ const STATUS = {
   choose:  {label:"da scegliere", short:"Da scegliere"},
 };
 const NEXT_STATUS = {choose:"pending", pending:"ok", ok:"choose"};
+const SORT_KEY = "patagonia_sort";
+let sortMode = localStorage.getItem(SORT_KEY) === "day" ? "day" : "color";   // "Stato attività" order, per device
 
 function buildTrip(raw){
   const t = raw || {};
@@ -295,7 +301,7 @@ function renderDays(){
       <div class="t">${d.activity?activityHTML(d.activity):`<span class="m">Attività da scegliere</span>`} ${statusTag(d)}</div>
       ${d.meet?`<div class="m">📍 <a href="${maps(d.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+d.city)}" target="_blank" rel="noopener">${esc(d.meet)}</a></div>`:""}
       ${d.actDetail?`<div class="m">${esc(d.actDetail)}</div>`:""}
-      ${d.costNum?`<div class="cost">€ ${esc(d.costRaw)} a persona</div>`:""}</div></div>`);
+      ${d.costNum!==null?`<div class="cost">€ ${esc(d.costRaw)} a persona</div>`:""}</div></div>`);
     return `<div class="card ${cls}" id="d-${d.key}"><div class="dhead">
       <div class="dcity">${esc(d.city||"—")}</div><div class="dnum">Giorno ${i+1} · ${fmtD(d.date)}<button class="edit" data-edit="${d.key}" aria-label="Modifica">✏️</button></div></div>${parts.join("")}</div>`;
   }).join("");
@@ -332,18 +338,25 @@ function renderTodo(){
       <button class="del" data-del="${t.id}" aria-label="Elimina">×</button></div>`).join("")
     : `<div class="m">${db?"Niente da fare 🎉":"Caricamento…"}</div>`;
   const slots = trip.days.filter(hasSlot);
-  $("#bookList").innerHTML = ["choose","pending","ok"].map(s=>{
+  const sortBtns = `<div class="sortbar">Ordina: ${[["color","Colore"],["day","Giorno"]].map(([k,l])=>`<button class="chip ${sortMode===k?"on":""}" data-sort="${k}">${l}</button>`).join("")}</div>`;
+  const itemHTML = d => `<div class="todo">
+      <span class="dot ${statusOf(d)}"></span>
+      <div class="tx">${d.activity?esc(d.activity.split(" - ")[0]):"Attività da scegliere"}<div class="grp">${fmtD(d.date)} · ${esc(d.city)}${d.costNum!==null?` · €${esc(d.costRaw)}`:""}${d.actDetail?` · ${esc(d.actDetail)}`:""}</div></div>
+      ${statusTag(d)}</div>`;
+  if(sortMode === "day"){
+    $("#bookList").innerHTML = sortBtns + (slots.map(itemHTML).join("") || `<div class="m">Nessuna attività</div>`);
+    return;
+  }
+  $("#bookList").innerHTML = sortBtns + ["choose","pending","ok"].map(s=>{
     const l = slots.filter(d=>statusOf(d)===s);
     if(!l.length) return "";
-    return `<div class="grp" style="margin-top:6px"><span class="dot ${s}"></span>${STATUS[s].short} (${l.length})</div>` + l.map(d=>`<div class="todo">
-      <div class="tx">${d.activity?esc(d.activity.split(" - ")[0]):"Attività da scegliere"}<div class="grp">${fmtD(d.date)} · ${esc(d.city)}${d.costNum?` · €${esc(d.costRaw)}`:""}${d.actDetail?` · ${esc(d.actDetail)}`:""}</div></div>
-      ${statusTag(d)}</div>`).join("");
+    return `<div class="grp" style="margin-top:6px"><span class="dot ${s}"></span>${STATUS[s].short} (${l.length})</div>` + l.map(itemHTML).join("");
   }).join("") || `<div class="m">Nessuna attività</div>`;
 }
 
 function renderInfo(){
   const tot = trip.days.reduce((s,d)=>s+(d.costNum||0),0);
-  const costRows = trip.days.filter(d=>d.costNum).map(d=>`<div class="todo"><div class="tx">${esc(d.activity.split(" - ")[0])}<div class="grp">${fmtD(d.date)}</div></div><div class="cost">€ ${esc(d.costRaw)}</div></div>`).join("");
+  const costRows = trip.days.filter(d=>d.costNum!==null).map(d=>`<div class="todo"><div class="tx">${esc(d.activity.split(" - ")[0])}<div class="grp">${fmtD(d.date)}</div></div><div class="cost">€ ${esc(d.costRaw)}</div></div>`).join("");
   const byG = {};
   trip.ideas.forEach(i=>(byG[i.group||"Altro"] ||= []).push(i));
   const groups = Object.keys(byG);
@@ -460,6 +473,8 @@ function addTodo(text, group=""){
 document.addEventListener("click", e=>{
   const c = e.target.closest("[data-copy]");
   if(c){ navigator.clipboard?.writeText(c.dataset.copy).then(()=>toast("Copiato: "+c.dataset.copy)); return; }
+  const so = e.target.closest("[data-sort]");
+  if(so){ sortMode = so.dataset.sort; localStorage.setItem(SORT_KEY, sortMode); renderTodo(); return; }
   const ed = e.target.closest("[data-edit]");
   if(ed){ openEditor(ed.dataset.edit); return; }
   if(e.target.closest("#exportBtn")){

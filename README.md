@@ -40,7 +40,9 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   "GYG" in the activity text becomes a GetYourGuide search link. Tap any code to copy it.
 - **Voli**: each flight with airports, times, airline and booking code; ✏️ opens that day.
 - **Hotel**: stays grouped by consecutive nights with check-in/out.
-- **Da fare**: shared to-do list (add, tick, delete) + "Stato attività": activities grouped red, yellow, green.
+- **Da fare**: shared to-do list (add, tick, delete) + "Stato attività": "Ordina: Colore | Giorno" chips.
+  Colore = grouped red, yellow, green; Giorno = one list in date order with a colour dot. The choice is kept per device
+  (`localStorage` `patagonia_sort`).
 - **Info**: activity costs per person, ideas (add / delete / "+ Da fare"), useful links (add / delete), backup download.
 - Header: countdown / day X of N / total activity cost per person / count of green, yellow, red activities.
 
@@ -57,6 +59,8 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
 - Version shown at the bottom of Info (`APP_VERSION`).
 
 ## Changelog
+- v3.1 (6 Dec 2026): Da fare -> Stato attività can be sorted by colour or by day. A cost of 0 is shown ("€ 0 a persona");
+  only an empty cost is hidden.
 - v3 (6 Dec 2026): activity status in three colours (green paid+confirmed, yellow to pay/confirm, red to choose), replaces the booked flag.
 - v2 (6 Dec 2026): self-sustained. Data moved from the Google Sheet to Firebase; day editor, ideas and links editable on the site; JSON backup download.
 - v1 (6 Dec 2026): first version, read live from the Google Sheet.
