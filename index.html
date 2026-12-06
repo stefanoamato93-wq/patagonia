@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#14324a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Patagonia">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Patagonia 2026-27</title>
+<style>
+:root{
+  --bg:#0d1b26; --card:#16293a; --card2:#1c3349; --line:#264660;
+  --text:#e8f1f7; --muted:#8fa9bd; --accent:#7cc7e8; --ice:#bfe6f5;
+  --green:#7fd1a4; --amber:#f2c46d; --red:#ef8a8a; --plane:#b9a6f2;
+}
+*{box-sizing:border-box}
+html,body,button,input{touch-action:manipulation}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:15px}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+a{color:var(--accent)}
+header{padding:calc(14px + env(safe-area-inset-top)) 16px 10px;
+  background:linear-gradient(160deg,#1d4563 0%,#0d1b26 100%)}
+header h1{margin:0;font-size:22px;letter-spacing:.3px}
+header .sub{color:var(--muted);font-size:13px;margin-top:2px}
+.count{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.pill{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:999px;
+  padding:5px 11px;font-size:13px}
+.pill b{color:var(--ice)}
+main{padding:12px 12px 0;max-width:720px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 14px;margin-bottom:10px}
+.card.today{border-color:var(--accent);box-shadow:0 0 0 2px rgba(124,199,232,.25)}
+.card.past{opacity:.55}
+.dhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dnum{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.dcity{font-size:18px;font-weight:650}
+.dcity small{font-weight:400;color:var(--muted);font-size:13px}
+.row{display:flex;gap:10px;align-items:flex-start;margin-top:9px}
+.ico{width:28px;height:28px;flex:0 0 28px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:var(--card2)}
+.ico.f{background:rgba(185,166,242,.15)}.ico.h{background:rgba(124,199,232,.15)}.ico.a{background:rgba(127,209,164,.15)}
+.rt{flex:1;min-width:0;line-height:1.35}
+.rt .t{font-weight:600}
+.rt .m{color:var(--muted);font-size:13px}
+.code{font-family:ui-monospace,Consolas,monospace;background:var(--card2);border:1px solid var(--line);
+  border-radius:7px;padding:1px 6px;font-size:13px;cursor:pointer;color:var(--ice)}
+.note{color:var(--amber);font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:4px;vertical-align:1px;cursor:pointer;border:1px solid}
+.tag.no{color:var(--amber);border-color:rgba(242,196,109,.5);background:rgba(242,196,109,.08)}
+.tag.ok{color:var(--green);border-color:rgba(127,209,164,.5);background:rgba(127,209,164,.1)}
+.cost{color:var(--green);font-size:13px;white-space:nowrap}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:16px 4px 8px}
+.big{font-size:26px;font-weight:700;color:var(--ice)}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,27,38,.96);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 6px;min-width:58px}
+nav button span{font-size:20px}
+nav button.on{color:var(--accent)}
+.todo{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.todo:last-child{border-bottom:0}
+.todo input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:0 0 22px}
+.todo .tx{flex:1}
+.todo.done .tx{text-decoration:line-through;color:var(--muted)}
+.todo .grp{font-size:11px;color:var(--muted)}
+.del{background:none;border:0;color:var(--muted);font-size:18px;padding:2px 6px}
+.add{display:flex;gap:8px;margin-top:10px}
+.add input{flex:1;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text)}
+.btn{background:var(--accent);color:#08202e;border:0;border-radius:12px;padding:10px 14px;font-weight:650;font-size:15px}
+.btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+.status{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 4px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);
+  padding:8px 14px;border-radius:12px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.linkrow{display:block;padding:10px 2px;border-bottom:1px solid var(--line);text-decoration:none}
+.linkrow:last-child{border-bottom:0}
+.linkrow .m{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏔️ Patagonia</h1>
+  <div class="sub" id="sub">30 dic 2026 – 13 gen 2027</div>
+  <div class="count" id="count"></div>
+</header>
+
+<main>
+  <section class="view on" id="v-days"></section>
+  <section class="view" id="v-flights"></section>
+  <section class="view" id="v-hotels"></section>
+  <section class="view" id="v-todo">
+    <div class="card">
+      <div id="todoList"></div>
+      <div class="add">
+        <input id="todoIn" placeholder="Aggiungi da fare…" enterkeyhint="done">
+        <button class="btn" id="todoAdd">+</button>
+      </div>
+    </div>
+    <h2>Da prenotare / confermare</h2>
+    <div class="card" id="bookList"></div>
+  </section>
+  <section class="view" id="v-info"></section>
+  <div class="status" id="status"></div>
+</main>
+
+<nav>
+  <button data-v="days" class="on"><span>🗓️</span>Giorni</button>
+  <button data-v="flights"><span>✈️</span>Voli</button>
+  <button data-v="hotels"><span>🛏️</span>Hotel</button>
+  <button data-v="todo"><span>✅</span>Da fare</button>
+  <button data-v="info"><span>ℹ️</span>Info</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, push, update, remove, set, onValue }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const APP_VERSION = "v1";
+const SHEET_ID = "1dOBH2y8Riv4jWdyWjpuBGiWFsr9d6yeNCIdzvQlg1GQ";
+// export keeps mixed text/number cells (gviz drops them, e.g. "100 senza ... / 500 con")
+const SHEET_CSV = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
+const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`;
+const CACHE_KEY = "patagonia_sheet_csv";
+
+// Snapshot of the sheet (6 Dec 2026), used only if the live sheet cannot be read and nothing is cached.
+const FALLBACK_CSV = `Date,Dormiamo a,,Piattaforma,Numero Prenotazione,Note,Compagnia,Volo,Dettagli,Note,Attività,Dove farsi trovare,Dettagli,Costo € a persona
+30/12/2026,Aereo,-,-,-,,Aerolinas Argentinas,OXMUIA,FCO-EZE 18:15-4:40,,-,,,
+31/12/2026,Buenos Aires,Patios de san Telmo,Booking,6197159795,Chiedere Check-in anticipato,,,,,Cena,,,
+1/1/2027,El Calafate,Konke Calafate Hotel ,Booking,5489376330,Checkin anticipato confermato,Aerolinas Argentinas,KCEAZQ,AEP-FTE 5:10-8:30,,Lago Argentino - Non serve Prenotare (30min a piedi),,,0
+2/1/2027,El Calafate,Konke Calafate Hotel ,Booking,5489376330,,,,,,Bosque Petrificado - GYG,,,200
+3/1/2027,El Calafate,Konke Calafate Hotel ,Booking,5489376330,,,,,,Perito Moreno,Oficina H&A - Av. Libertador 935 7:00,Hielo & Aventura 751822,228
+4/1/2027,Ushuaia,Aunaisin - Apartamento con excelentes vistas,Booking,6447492097,,Flybondi (Trip.com),RAZLHN,FTE-USH 10:30-11:50,,-,,,
+5/1/2027,Ushuaia,Aunaisin - Apartamento con excelentes vistas,Booking,6447492097,,,,,,Tierra del Fuego National Park + End of the World Train (scritto a hotel) - se no getyourguide: GYG,,,50
+6/1/2027,Ushuaia,Aunaisin - Apartamento con excelentes vistas,Booking,6447492097,,,,,,Beagle Channel + Penguin Island (Isla Martillo) (scritto a hotel) - se no getyourguide GYG,,,100 senza giro tra i pinguini / 500 con
+7/1/2027,Puerto Piramides,Rayentray Las Restingas Hotel De Mar ,Booking,6790079627,,Aerolinas Argentinas,KEAAZK,USH-REL 9:20-11:30,,-,,,
+8/1/2027,Puerto Piramides,Rayentray Las Restingas Hotel De Mar ,Booking,6790079627,,,,,,Wildlife tour - Punta Tombo (whatsapp) - se no getyourguide GYG,,,140
+9/1/2027,Puerto Piramides,Rayentray Las Restingas Hotel De Mar ,Booking,6790079627,,,,,,boat trip to observe marine wildlife - Punta Tombo (whatsapp),,,
+10/1/2027,Buenos Aires,Awwa Suites & Spa,Booking,5376390900,,Aerolinas Argentinas,KLOBDN,REL-AEP 14:50-16:45,,-,,,
+11/1/2027,Buenos Aires,Awwa Suites & Spa,Booking,5376390900,,,,,,-,,,
+12/1/2027,Aereo,-,-,-,,Aerolinas Argentinas,OXMUIA,EZE-FCO 22:35-16:00,,-,,,
+,,CONSIGLI NON ANCORA PRENOTATI: ,,,,,,,,,,,
+,,PENISOLA VALDES ,,,USHUAIA,,,,,,,,
+,,caleta valdes ,,,Navigazione sul Canale di Beagle e Camminata con i Pinguini,,,,,,,,
+,,giorno escursione macchina ,,,Trekking a Laguna Esmeralda,,,,,,,,
+Link utili,,,,,Esplorazione del Parco Nazionale Terra del Fuoco,,,,,,,,
+Viaggiare sicuri,Argentina,,,,,,,,,,,,
+,SITO PRENOTAZIONI TOUR PENISOLA VALDES,https://peninsulavaldes.com/tours-and-activities,,,,,,,,,,,
+,RICERCHE GEMINI ,https://gemini.google.com/app/a24a5cd7df5f2a39,,,,,,,,,,,`;
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBAlnSafWq49z3D6o8fFUr5saSVsj5GDD8",
+  authDomain: "groceries-d6616.firebaseapp.com",
+  databaseURL: "https://groceries-d6616-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "groceries-d6616",
+  storageBucket: "groceries-d6616.firebasestorage.app",
+  messagingSenderId: "594673376000",
+  appId: "1:594673376000:web:e554686a4fe4f860b9b1e5"
+};
+const db = getDatabase(initializeApp(firebaseConfig));
+const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clean = s => String(s ?? "").trim();
+const empty = s => { const v = clean(s); return !v || v === "-"; };
+const MESI = ["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+const GIORNI = ["dom","lun","mar","mer","gio","ven","sab"];
+const fmtD = d => `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
+const keyD = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const maps = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove("on"),1400); }
+
+function parseCSV(text){
+  const rows=[]; let row=[], f="", q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c=='"'){ if(text[i+1]=='"'){f+='"';i++;} else q=false; } else f+=c; }
+    else if(c=='"') q=true;
+    else if(c==','){ row.push(f); f=""; }
+    else if(c=='\n'||c=='\r'){ if(c=='\r'&&text[i+1]=='\n') i++; row.push(f); rows.push(row); row=[]; f=""; }
+    else f+=c;
+  }
+  if(f!==""||row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+function parseDate(s){
+  const m = clean(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? new Date(+m[3], +m[2]-1, +m[1]) : null;
+}
+
+// ---------- model ----------
+let trip = null;
+function buildTrip(csv){
+  const rows = parseCSV(csv).map(r => { while(r.length<14) r.push(""); return r; });
+  const days=[], ideas=[], links=[];
+  let grpA="", grpB="", afterDays=false;
+  for(const r of rows.slice(1)){
+    const d = parseDate(r[0]);
+    if(d && !afterDays){
+      const costRaw = clean(r[13]);
+      const costNum = parseFloat((costRaw.match(/\d+(?:[.,]\d+)?/)||[""])[0].replace(",","."));
+      days.push({
+        date:d, key:keyD(d), city:clean(r[1]), hotel:empty(r[2])?"":clean(r[2]),
+        platform:empty(r[3])?"":clean(r[3]), booking:empty(r[4])?"":clean(r[4]), hotelNote:clean(r[5]),
+        airline:clean(r[6]), flightCode:clean(r[7]), flight:clean(r[8]), flightNote:clean(r[9]),
+        activity:empty(r[10])?"":clean(r[10]), meet:clean(r[11]), actDetail:clean(r[12]),
+        costRaw, costNum:isNaN(costNum)?null:costNum
+      });
+      continue;
+    }
+    if(days.length) afterDays = true;
+    // links: any cell holding a URL, labelled by the cell before it
+    let hasUrl=false;
+    r.forEach((c,i)=>{ if(/^https?:\/\//i.test(clean(c))){ hasUrl=true; links.push({label:clean(r[i-1])||clean(c), url:clean(c)}); } });
+    if(hasUrl) continue;
+    if(/viaggiare sicuri/i.test(r[0])){ links.push({label:"Viaggiare Sicuri – "+(clean(r[1])||"Argentina"), url:"https://www.viaggiaresicuri.it/find-country/country/ARG"}); continue; }
+    // ideas: column C and column F, UPPERCASE cells are group titles
+    for(const [col, setG] of [[2,v=>grpA=v],[5,v=>grpB=v]]){
+      const v = clean(r[col]);
+      if(!v || /consigli non ancora/i.test(v)) continue;
+      if(v === v.toUpperCase() && /[A-Z]/.test(v)) setG(v.replace(/:$/,""));
+      else ideas.push({text:v, group: col===2?grpA:grpB});
+    }
+  }
+  // hotel stays (consecutive nights in the same hotel)
+  const stays=[];
+  for(const d of days){
+    if(!d.hotel) continue;
+    const last = stays[stays.length-1];
+    if(last && last.hotel===d.hotel && last.booking===d.booking){ last.nights++; last.notes.push(d.hotelNote); }
+    else stays.push({hotel:d.hotel, city:d.city, platform:d.platform, booking:d.booking, from:d.date, nights:1, notes:[d.hotelNote]});
+  }
+  stays.forEach(s=>{ s.to=new Date(s.from); s.to.setDate(s.to.getDate()+s.nights); s.notes=s.notes.filter(Boolean); });
+  const flights = days.filter(d=>d.flight).map(d=>{
+    const m = d.flight.match(/^([A-Z]{3})-([A-Z]{3})\s+(\d{1,2}:\d{2})-(\d{1,2}:\d{2})/);
+    let overnight=false;
+    if(m){ const t=x=>{const[a,b]=x.split(":");return +a*60+ +b}; overnight = t(m[4]) < t(m[3]); }
+    return {date:d.date, airline:d.airline, code:d.flightCode, raw:d.flight, from:m?.[1], to:m?.[2], dep:m?.[3], arr:m?.[4], overnight, note:d.flightNote};
+  });
+  const actDays = days.filter(d=>d.activity);
+  const end = new Date(days[days.length-1].date);
+  if(flights.length && flights[flights.length-1].overnight) end.setDate(end.getDate()+1);
+  return {days, stays, flights, ideas, links, actDays, start:days[0].date, end};
+}
+
+// ---------- shared state (Firebase) ----------
+let shared = {todos:{}, booked:{}};
+let sharedReady = false;
+
+// ---------- render ----------
+function today0(){ const t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+const AIRPORT = {FCO:"Roma Fiumicino",EZE:"Buenos Aires Ezeiza",AEP:"Buenos Aires Aeroparque",FTE:"El Calafate",USH:"Ushuaia",REL:"Trelew"};
+
+function activityHTML(text){
+  // "GYG" becomes a GetYourGuide search link for the activity
+  const base = text.split(/ - | \(/)[0];
+  return esc(text).replace(/\bGYG\b/g, `<a href="https://www.getyourguide.com/s/?q=${encodeURIComponent(base)}" target="_blank" rel="noopener">GetYourGuide</a>`);
+}
+function needsBooking(d){
+  if(!d.activity) return false;
+  return !/non serve prenotare/i.test(d.activity) && !/^cena$/i.test(d.activity);
+}
+function bookTag(d){
+  if(!needsBooking(d)) return "";
+  const ok = !!shared.booked[d.key] || !!d.actDetail;
+  return `<span class="tag ${ok?"ok":"no"}" data-book="${d.key}">${ok?"prenotato ✓":"da prenotare"}</span>`;
+}
+
+function renderHeader(){
+  const t = today0(), {start,end} = trip;
+  const msDay = 864e5;
+  const pills=[];
+  if(t < start){
+    const n = Math.round((start - t)/msDay);
+    pills.push(`<span class="pill">Partenza tra <b>${n}</b> ${n===1?"giorno":"giorni"}</span>`);
+  } else if(t <= end){
+    const n = Math.round((t - start)/msDay)+1;
+    const d = trip.days.find(x=>+x.date===+t);
+    pills.push(`<span class="pill">Giorno <b>${n}</b> di ${Math.round((end-start)/msDay)+1}</span>`);
+    if(d) pills.push(`<span class="pill">Oggi: <b>${esc(d.city)}</b></span>`);
+  } else pills.push(`<span class="pill">Viaggio finito 🧉</span>`);
+  const tot = trip.days.reduce((s,d)=>s+(d.costNum||0),0);
+  pills.push(`<span class="pill">Attività <b>€${tot}</b> a testa</span>`);
+  $("#count").innerHTML = pills.join("");
+  $("#sub").textContent = `${fmtD(start)} ${start.getFullYear()} – ${fmtD(end)} ${end.getFullYear()} · ${trip.stays.length} hotel · ${trip.flights.length} voli`;
+}
+
+function renderDays(){
+  const t = +today0();
+  const html = trip.days.map((d,i)=>{
+    const cls = +d.date===t ? "today" : (+d.date<t ? "past":"");
+    const parts=[];
+    const f = trip.flights.find(x=>+x.date===+d.date);
+    if(f) parts.push(`<div class="row"><div class="ico f">✈️</div><div class="rt">
+      <div class="t">${esc(f.from||"")} → ${esc(f.to||"")} · ${esc(f.dep||"")}–${esc(f.arr||"")}${f.overnight?" (+1)":""}</div>
+      <div class="m">${esc(f.airline)} · <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span></div></div></div>`);
+    if(d.hotel) parts.push(`<div class="row"><div class="ico h">🛏️</div><div class="rt">
+      <div class="t"><a href="${maps(d.hotel+" "+d.city)}" target="_blank" rel="noopener">${esc(d.hotel)}</a></div>
+      <div class="m">${esc(d.platform)} · <span class="code" data-copy="${esc(d.booking)}">${esc(d.booking)}</span></div>
+      ${d.hotelNote?`<div class="note">${esc(d.hotelNote)}</div>`:""}</div></div>`);
+    if(d.activity) parts.push(`<div class="row"><div class="ico a">🥾</div><div class="rt">
+      <div class="t">${activityHTML(d.activity)} ${bookTag(d)}</div>
+      ${d.meet?`<div class="m">📍 <a href="${maps(d.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+d.city)}" target="_blank" rel="noopener">${esc(d.meet)}</a></div>`:""}
+      ${d.actDetail?`<div class="m">${esc(d.actDetail)}</div>`:""}
+      ${d.costRaw?`<div class="cost">€ ${esc(d.costRaw)} a persona</div>`:""}</div></div>`);
+    return `<div class="card ${cls}" id="d-${d.key}"><div class="dhead">
+      <div class="dcity">${esc(d.city)}</div><div class="dnum">Giorno ${i+1} · ${fmtD(d.date)}</div></div>${parts.join("")}</div>`;
+  }).join("");
+  $("#v-days").innerHTML = html;
+}
+
+function renderFlights(){
+  $("#v-flights").innerHTML = trip.flights.map(f=>`<div class="card"><div class="dhead">
+    <div class="dcity">${esc(f.from)} → ${esc(f.to)}</div><div class="dnum">${fmtD(f.date)}</div></div>
+    <div class="row"><div class="ico f">🛫</div><div class="rt"><div class="t">${esc(f.dep)} ${esc(AIRPORT[f.from]||f.from||"")}</div></div></div>
+    <div class="row"><div class="ico f">🛬</div><div class="rt"><div class="t">${esc(f.arr)}${f.overnight?" (+1)":""} ${esc(AIRPORT[f.to]||f.to||"")}</div></div></div>
+    <div class="row"><div class="ico">🎫</div><div class="rt"><div class="t">${esc(f.airline)}</div>
+      <div class="m">Codice <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span>${f.note?` · ${esc(f.note)}`:""}</div></div></div>
+  </div>`).join("") || `<div class="card">Nessun volo</div>`;
+}
+
+function renderHotels(){
+  $("#v-hotels").innerHTML = trip.stays.map(s=>`<div class="card"><div class="dhead">
+    <div class="dcity">${esc(s.city)}</div><div class="dnum">${s.nights} ${s.nights===1?"notte":"notti"}</div></div>
+    <div class="row"><div class="ico h">🛏️</div><div class="rt">
+      <div class="t"><a href="${maps(s.hotel+" "+s.city)}" target="_blank" rel="noopener">${esc(s.hotel)}</a></div>
+      <div class="m">Check-in ${fmtD(s.from)} · Check-out ${fmtD(s.to)}</div>
+      <div class="m">${esc(s.platform)} · <span class="code" data-copy="${esc(s.booking)}">${esc(s.booking)}</span></div>
+      ${s.notes.map(n=>`<div class="note">${esc(n)}</div>`).join("")}</div></div></div>`).join("");
+}
+
+function renderTodo(){
+  const items = Object.entries(shared.todos||{}).map(([id,v])=>({id,...v}))
+    .sort((a,b)=>(a.done-b.done)||((a.created||0)-(b.created||0)));
+  $("#todoList").innerHTML = items.length ? items.map(t=>`<div class="todo ${t.done?"done":""}">
+      <input type="checkbox" data-todo="${t.id}" ${t.done?"checked":""}>
+      <div class="tx">${esc(t.text)}${t.group?`<div class="grp">${esc(t.group)}</div>`:""}</div>
+      <button class="del" data-del="${t.id}" aria-label="Elimina">×</button></div>`).join("")
+    : `<div class="m" style="color:var(--muted)">${sharedReady?"Niente da fare 🎉":"Caricamento…"}</div>`;
+  const need = trip.actDays.filter(needsBooking);
+  $("#bookList").innerHTML = need.map(d=>`<div class="todo ${(shared.booked[d.key]||d.actDetail)?"done":""}">
+      <input type="checkbox" data-bk="${d.key}" ${(shared.booked[d.key]||d.actDetail)?"checked":""} ${d.actDetail?"disabled":""}>
+      <div class="tx">${esc(d.activity.split(" - ")[0])}<div class="grp">${fmtD(d.date)} · ${esc(d.city)}${d.costRaw?` · €${esc(d.costRaw)}`:""}${d.actDetail?` · ${esc(d.actDetail)}`:""}</div></div></div>`).join("");
+}
+
+function renderInfo(){
+  const tot = trip.days.reduce((s,d)=>s+(d.costNum||0),0);
+  const costRows = trip.days.filter(d=>d.costRaw && d.costNum).map(d=>`<div class="todo"><div class="tx">${esc(d.activity.split(" - ")[0])}<div class="grp">${fmtD(d.date)}</div></div><div class="cost">€ ${esc(d.costRaw)}</div></div>`).join("");
+  const ideasByG = {};
+  trip.ideas.forEach(i=>(ideasByG[i.group||"Altro"] ||= []).push(i.text));
+  $("#v-info").innerHTML = `
+    <h2>Costi attività a persona</h2>
+    <div class="card"><div class="big">€ ${tot}</div><div class="m" style="color:var(--muted)">a persona · € ${tot*2} in due (prezzo minimo dove ci sono opzioni)</div>${costRows}</div>
+    <h2>Idee non ancora prenotate</h2>
+    <div class="card">${Object.entries(ideasByG).map(([g,l])=>`<div class="grp" style="color:var(--muted);font-size:12px;margin-top:6px">${esc(g)}</div>${l.map(x=>`<div class="todo"><div class="tx">${esc(x)}</div><button class="btn ghost" data-idea="${esc(x)}" data-g="${esc(g)}">+ Da fare</button></div>`).join("")}`).join("")}</div>
+    <h2>Link utili</h2>
+    <div class="card">${trip.links.map(l=>`<a class="linkrow" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}<div class="m">${esc(l.url.replace(/^https?:\/\//,"").slice(0,60))}</div></a>`).join("")}
+      <a class="linkrow" href="${SHEET_URL}" target="_blank" rel="noopener">📊 Foglio Google del viaggio<div class="m">I dati del sito vengono da qui</div></a></div>
+    <div class="status">Patagonia ${APP_VERSION}</div>`;
+}
+
+function renderAll(){
+  if(!trip) return;
+  renderHeader(); renderDays(); renderFlights(); renderHotels(); renderTodo(); renderInfo();
+}
+
+// ---------- events ----------
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));
+  window.scrollTo(0,0);
+}));
+document.addEventListener("click", e=>{
+  const c = e.target.closest("[data-copy]");
+  if(c){ navigator.clipboard?.writeText(c.dataset.copy).then(()=>toast("Copiato: "+c.dataset.copy)); return; }
+  const bk = e.target.closest("[data-book]");
+  if(bk){ const d=trip.days.find(x=>x.key===bk.dataset.book); if(d && !d.actDetail) set(ref(db,`${ROOT}/booked/${d.key}`), shared.booked[d.key]?null:true); return; }
+  const del = e.target.closest("[data-del]");
+  if(del){ remove(ref(db,`${ROOT}/todos/${del.dataset.del}`)); return; }
+  const idea = e.target.closest("[data-idea]");
+  if(idea){ addTodo(idea.dataset.idea, idea.dataset.g); toast("Aggiunto a Da fare"); return; }
+});
+document.addEventListener("change", e=>{
+  if(e.target.dataset.todo) update(ref(db,`${ROOT}/todos/${e.target.dataset.todo}`),{done:e.target.checked});
+  if(e.target.dataset.bk) set(ref(db,`${ROOT}/booked/${e.target.dataset.bk}`), e.target.checked?true:null);
+});
+function addTodo(text, group=""){
+  text = clean(text); if(!text) return;
+  push(ref(db,`${ROOT}/todos`),{text, group, done:false, created:Date.now()});
+}
+$("#todoAdd").addEventListener("click",()=>{ addTodo($("#todoIn").value); $("#todoIn").value=""; });
+$("#todoIn").addEventListener("keydown",e=>{ if(e.key==="Enter"){ addTodo(e.target.value); e.target.value=""; e.target.blur(); } });
+
+// ---------- load ----------
+function useCSV(csv, label){
+  try{ trip = buildTrip(csv); renderAll(); $("#status").textContent = label; return true; }
+  catch(err){ console.error(err); return false; }
+}
+const cached = localStorage.getItem(CACHE_KEY);
+useCSV(cached || FALLBACK_CSV, cached ? "Dati salvati · aggiorno dal foglio…" : "Copia del 6 dic · aggiorno dal foglio…");
+let scrolled=false;
+function scrollToday(){
+  if(scrolled) return; const el = document.getElementById("d-"+keyD(today0()));
+  if(el){ el.scrollIntoView({block:"start"}); window.scrollBy(0,-10); scrolled=true; }
+}
+scrollToday();
+fetch(SHEET_CSV + "&_=" + Date.now()).then(r=>{ if(!r.ok) throw new Error(r.status); return r.text(); })
+  .then(csv=>{
+    if(useCSV(csv, "Aggiornato dal foglio · " + new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}))){
+      localStorage.setItem(CACHE_KEY, csv); scrollToday();
+    }
+  })
+  .catch(()=>{ $("#status").textContent = "Foglio non raggiungibile · uso i dati salvati"; });
+
+onValue(ref(db, ROOT), snap=>{
+  const v = snap.val() || {};
+  shared = {todos:v.todos||{}, booked:v.booked||{}};
+  sharedReady = true;
+  if(trip){ renderTodo(); renderDays(); }
+});
+</script>
+</body>
+</html>
