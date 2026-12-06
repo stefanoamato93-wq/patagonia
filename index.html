@@ -42,6 +42,16 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .dnum{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;white-space:nowrap}
 .dcity{font-size:18px;font-weight:650}
 .dleft{display:flex;align-items:center;gap:12px;min-width:0}
+/* place groups: header + coloured left edge and tint on each day card */
+.phead{display:flex;align-items:center;gap:8px;margin:18px 4px 8px;font-size:15px;font-weight:700;color:var(--pc)}
+.phead:first-child{margin-top:4px}
+.phead .pdot{width:10px;height:10px;border-radius:50%;background:var(--pc)}
+.phead .prange{margin-left:auto;font-size:12px;font-weight:400;color:var(--muted)}
+.card.place{border-left:4px solid var(--pc);background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 10%,var(--card)) 0%,var(--card) 60%)}
+.card.place .dbadge{border-color:color-mix(in srgb,var(--pc) 55%,var(--line))}
+.card.place .dbadge b{color:var(--pc)}
+.card.place.today .dbadge{background:var(--pc);border-color:var(--pc)}
+.card.place.today .dbadge b,.card.place.today .dbadge span{color:#08202e}
 .dbadge{flex:0 0 52px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;
   background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:5px 0}
 .dbadge b{font-size:22px;color:var(--ice)}
@@ -182,7 +192,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v4.5";
+const APP_VERSION = "v4.6";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -374,8 +384,31 @@ function actRowHTML(a){
       ${a.costNum!==null?`<div class="cost">€ ${esc(a.costRaw)} a persona</div>`:""}${linkBtn(a.actLink)}</div></div>`;
 }
 
+// v4.6: consecutive days in the same place form a group with its own colour (header + card tint).
+const PLACE_COLORS = ["#7cc7e8","#b9a6f2","#f2a76d","#7fd1a4","#e88fb4","#e8d36f","#6fd3d0","#a3b8f2"];
+function placeGroups(days){
+  const groups = [];
+  days.forEach(d => {
+    const place = clean(d.city) || "—";
+    const g = groups[groups.length-1];
+    if(g && g.place.toLowerCase() === place.toLowerCase()) g.days.push(d);
+    else groups.push({place, days:[d]});
+  });
+  // same place = same colour, even when we come back later (e.g. Buenos Aires)
+  const colorOf = {}; let n = 0;
+  groups.forEach(g => { const k = g.place.toLowerCase(); if(!(k in colorOf)) colorOf[k] = PLACE_COLORS[n++ % PLACE_COLORS.length]; g.color = colorOf[k]; });
+  return groups;
+}
 function renderDays(){
   const t = +today0();
+  const groups = placeGroups(trip.days);
+  const colorByKey = {}, headByKey = {};
+  groups.forEach(g => {
+    g.days.forEach(d => colorByKey[d.key] = g.color);
+    const first = g.days[0].date, last = g.days[g.days.length-1].date;
+    const range = g.days.length > 1 ? `${first.getDate()} ${MESI[first.getMonth()]} – ${last.getDate()} ${MESI[last.getMonth()]}` : `${first.getDate()} ${MESI[first.getMonth()]}`;
+    headByKey[g.days[0].key] = `<div class="phead" style="--pc:${g.color}"><span class="pdot"></span>${esc(g.place)}<span class="prange">${range} · ${g.days.length} ${g.days.length===1?"giorno":"giorni"}</span></div>`;
+  });
   const html = trip.days.map((d,i)=>{
     const cls = +d.date===t ? "today" : (+d.date<t ? "past":"");
     const parts=[];
@@ -393,7 +426,7 @@ function renderDays(){
     if(xl.length) parts.push(`<div class="row"><div class="ico">🔗</div><div class="rt">${xl.map(l=>`<div class="m"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></div>`).join("")}</div></div>`);
     // date badge on the left of every day card
     const badge = `<div class="dbadge"><span>${GIORNI[d.date.getDay()]}</span><b>${d.date.getDate()}</b><span>${MESI[d.date.getMonth()]}</span></div>`;
-    return `<div class="card ${cls}" id="d-${d.key}"><div class="dhead">
+    return `${headByKey[d.key]||""}<div class="card place ${cls}" id="d-${d.key}" style="--pc:${colorByKey[d.key]}"><div class="dhead">
       <div class="dleft">${badge}<div class="dcity">${esc(d.city||"—")}<div class="dnum">Giorno ${i+1}</div></div></div>
       <button class="edit" data-edit="${d.key}" aria-label="Modifica">✏️</button></div>${parts.join("")}</div>`;
   }).join("");

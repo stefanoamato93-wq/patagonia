@@ -74,6 +74,9 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v4.6 (6 Dec 2026): Giorni grouped by place: consecutive days with the same city get a header (place, date range, number of days)
+  and their own colour (left edge, light tint, date number). The same place keeps the same colour when you come back
+  (e.g. Buenos Aires). Colours: `PLACE_COLORS`; grouping: `placeGroups()`.
 - v4.5 (6 Dec 2026): statuses renamed and recoloured (keys unchanged, so saved data keeps working):
   `choose` = "da definire" (red), `pending` = "individuata, da prenotare" (yellow), `booked` = "individuata e prenotata"
   (green), `ok` = "individuata, prenotata e pagata" (dark green, solid tag). Tag tap cycles red -> yellow -> green -> dark green -> red.
