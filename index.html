@@ -65,6 +65,7 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .act.choose .ico.a{background:rgba(239,138,138,.2)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
 .dot.ok{background:var(--green)}.dot.pending{background:var(--amber)}.dot.choose{background:var(--red)}
+.dlink{display:block;padding:9px 12px;margin-bottom:6px;border-radius:12px;background:var(--card2);border:1px solid var(--line);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sortbar{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px}
 .chip{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
 .chip.on{background:var(--accent);color:#08202e;border-color:var(--accent);font-weight:600}
@@ -164,7 +165,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v3.4";
+const APP_VERSION = "v3.5";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -243,10 +244,24 @@ function buildTrip(raw){
 function today0(){ const t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
 const AIRPORT = {FCO:"Roma Fiumicino",EZE:"Buenos Aires Ezeiza",AEP:"Buenos Aires Aeroparque",FTE:"El Calafate",USH:"Ushuaia",REL:"Trelew"};
 
+const URL_RE = /https?:\/\/[^\s<>"']+/gi;
+const gygUrl = text => `https://www.getyourguide.com/s/?q=${encodeURIComponent(text.split(/ - | \(/)[0])}`;
+function linkify(text){
+  // escape first, then turn plain URLs into links
+  return esc(text).replace(URL_RE, u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\//,"").slice(0,40)}…</a>`);
+}
 function activityHTML(text){
-  // "GYG" becomes a GetYourGuide search link for the activity
-  const base = text.split(/ - | \(/)[0];
-  return esc(text).replace(/\bGYG\b/g, `<a href="https://www.getyourguide.com/s/?q=${encodeURIComponent(base)}" target="_blank" rel="noopener">GetYourGuide</a>`);
+  // "GYG" becomes a GetYourGuide search link for the activity; plain URLs become links
+  return linkify(text).replace(/\bGYG\b/g, `<a href="${gygUrl(text)}" target="_blank" rel="noopener">GetYourGuide</a>`);
+}
+// Every link that belongs to a day, for the editor: maps, GetYourGuide, and any URL typed in a field.
+function dayLinks(d){
+  const out = [];
+  if(d.hotel) out.push({icon:"🛏️", label:d.hotel, url:maps(d.hotel+" "+d.city)});
+  if(d.meet) out.push({icon:"📍", label:d.meet, url:maps(d.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+d.city)});
+  if(/\bGYG\b/.test(d.activity||"")) out.push({icon:"🎟️", label:"GetYourGuide", url:gygUrl(d.activity)});
+  DAY_FIELDS.forEach(f => (String(d[f]||"").match(URL_RE)||[]).forEach(u => out.push({icon:"🔗", label:u.replace(/^https?:\/\//,""), url:u})));
+  return out;
 }
 // A day "has an activity slot" if it has an activity, or we sleep somewhere that night (hotel),
 // travel days included (e.g. Ushuaia day 1). Night-flight days (no hotel) have no slot.
@@ -414,7 +429,9 @@ function openEditor(key){
   };
   // copy hotel from the previous night, handy for multi-night stays
   const prevBtn = `<button class="btn ghost" id="copyPrev" style="margin-top:4px;font-size:13px;padding:7px 10px">↺ Copia hotel dal giorno prima</button>`;
-  $("#sheet").innerHTML = `<h3>${key?"Modifica giorno":"Nuovo giorno"}</h3>${SECTIONS.map(sec).join("").replace('<div class="fsec">Hotel</div>','<div class="fsec">Hotel</div>'+prevBtn)}
+  const links = key ? dayLinks({...d, city:d.city||""}) : [];
+  const linksHTML = links.length ? `<div class="fsec">Link</div>${links.map(l=>`<a class="dlink" href="${esc(l.url)}" target="_blank" rel="noopener">${l.icon} ${esc(l.label)}</a>`).join("")}` : "";
+  $("#sheet").innerHTML = `<h3>${key?"Modifica giorno":"Nuovo giorno"}</h3>${linksHTML}${SECTIONS.map(sec).join("").replace('<div class="fsec">Hotel</div>','<div class="fsec">Hotel</div>'+prevBtn)}
     <div class="sbar">${key?`<button class="btn danger" id="eDel">Elimina</button>`:""}<button class="btn ghost" id="eCancel">Chiudi</button><button class="btn" id="eSave">Salva</button></div>`;
   editSnap = JSON.stringify(formValues());
   $("#editor").classList.add("on"); document.body.classList.add("modal-open");

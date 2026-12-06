@@ -36,6 +36,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
 - **Giorni**: one card per day (flight, hotel with map link, activity with meeting point map link, cost).
   The activity row is coloured by status (green / yellow / red) with a tag; tap the tag to change it. Today is highlighted and scrolled to; past days are dimmed.
   ✏️ on a day opens the editor (all fields, change date, delete, "copy hotel from the day before").
+  The editor starts with a "Link" section: hotel map, meeting point map, GetYourGuide, any URL typed in a field.
   "+ Aggiungi giorno" at the bottom (date defaults to the day after the last one).
   "GYG" in the activity text becomes a GetYourGuide search link. Tap any code to copy it.
 - **Voli**: each flight with airports, times, airline and booking code; ✏️ opens that day.
@@ -61,6 +62,8 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v3.5 (6 Dec 2026): day editor shows a "Link" section at the top (hotel map, meeting point map, GetYourGuide, any URL typed in a field);
+  URLs typed in the activity text are clickable on the day card too.
 - v3.4 (6 Dec 2026): editor opened from Da fare no longer jumps to Giorni; closing it stays in Da fare.
 - v3.3 (6 Dec 2026): version number shown in the header.
 - v3.2 (6 Dec 2026): Da fare -> tap an activity to open that day's editor in Giorni.
