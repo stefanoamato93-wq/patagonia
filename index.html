@@ -16,7 +16,7 @@
 :root{
   --bg:#0d1b26; --card:#16293a; --card2:#1c3349; --line:#264660;
   --text:#e8f1f7; --muted:#8fa9bd; --accent:#7cc7e8; --ice:#bfe6f5;
-  --green:#7fd1a4; --amber:#f2c46d; --red:#ef8a8a; --plane:#b9a6f2;
+  --green:#7fd1a4; --dkgreen:#1f7a4a; --amber:#f2c46d; --red:#ef8a8a; --plane:#b9a6f2;
 }
 *{box-sizing:border-box}
 html,body,button,input,textarea{touch-action:manipulation}
@@ -63,23 +63,23 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .note.ok{color:var(--green)}
 .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:4px;vertical-align:1px;cursor:pointer;border:1px solid}
 /* activity status: ok = paid + confirmed (green), pending = chosen, to pay/confirm (yellow), choose = to choose (red) */
-.tag.ok{color:var(--green);border-color:rgba(127,209,164,.5);background:rgba(127,209,164,.1)}
+.tag.ok{color:#eafff2;border-color:var(--dkgreen);background:var(--dkgreen)}
 .tag.pending{color:var(--amber);border-color:rgba(242,196,109,.5);background:rgba(242,196,109,.1)}
 .tag.choose{color:var(--red);border-color:rgba(239,138,138,.5);background:rgba(239,138,138,.1)}
 .act{border-left:3px solid transparent;border-radius:10px;padding:6px 8px 6px 7px;margin-left:-2px}
-.act.ok{border-left-color:var(--green);background:rgba(127,209,164,.07)}
+.act.ok{border-left-color:var(--dkgreen);background:rgba(31,122,74,.16)}
 .act.pending{border-left-color:var(--amber);background:rgba(242,196,109,.07)}
 .act.choose{border-left-color:var(--red);background:rgba(239,138,138,.08)}
-.act.ok .ico.a{background:rgba(127,209,164,.2)}
+.act.ok .ico.a{background:rgba(31,122,74,.45)}
 .act.pending .ico.a{background:rgba(242,196,109,.2)}
 .act.choose .ico.a{background:rgba(239,138,138,.2)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
 /* booked = reserved, not paid yet: green too, the tag is dashed to tell it apart */
-.tag.booked{color:var(--green);border-color:rgba(127,209,164,.6);border-style:dashed;background:transparent}
+.tag.booked{color:var(--green);border-color:rgba(127,209,164,.5);background:rgba(127,209,164,.1)}
 .act.booked{border-left-color:var(--green);background:rgba(127,209,164,.07)}
 .act.booked .ico.a{background:rgba(127,209,164,.2)}
-.dot.booked{background:transparent;border:2px solid var(--green);width:9px;height:9px;box-sizing:border-box}
-.dot.ok{background:var(--green)}.dot.pending{background:var(--amber)}.dot.choose{background:var(--red)}
+.dot.booked{background:var(--green)}
+.dot.ok{background:var(--dkgreen);box-shadow:0 0 0 1px #7fd1a4}.dot.pending{background:var(--amber)}.dot.choose{background:var(--red)}
 .dlink{display:block;padding:9px 12px;margin-bottom:6px;border-radius:12px;background:var(--card2);border:1px solid var(--line);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .actblock{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;background:rgba(255,255,255,.02)}
 .actbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -182,7 +182,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v4.4";
+const APP_VERSION = "v4.5";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -226,10 +226,10 @@ const ACT_FIELDS = ["activity","meet","actDetail","cost","actStatus","actLink"];
 // optional link per hotel / flight / activity; only http(s) is shown
 const linkBtn = u => /^https?:\/\//i.test(u||"") ? `<div class="m">🔗 <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,"").split(/[/?#]/)[0])}</a></div>` : "";
 const STATUS = {
-  ok:      {label:"pagata e confermata", short:"Confermate"},
-  booked:  {label:"prenotata, da pagare", short:"Prenotate, da pagare"},
-  pending: {label:"da pagare / confermare", short:"Da pagare / confermare"},
-  choose:  {label:"da scegliere", short:"Da scegliere"},
+  ok:      {label:"prenotata e pagata", short:"Individuate, prenotate e pagate"},
+  booked:  {label:"prenotata", short:"Individuate e prenotate"},
+  pending: {label:"da prenotare", short:"Individuate, da prenotare"},
+  choose:  {label:"da definire", short:"Da definire"},
 };
 const NEXT_STATUS = {choose:"pending", pending:"booked", booked:"ok", ok:"choose"};
 const ORDER = ["choose","pending","booked","ok"];   // red, yellow, green (booked), green (paid)
@@ -309,7 +309,7 @@ function activityHTML(text){
   // "GYG" becomes a GetYourGuide search link for the activity; plain URLs become links
   return linkify(text).replace(/\bGYG\b/g, `<a href="${gygUrl(text)}" target="_blank" rel="noopener">GetYourGuide</a>`);
 }
-const actTitle = a => a.activity ? a.activity.split(" - ")[0] : "Attività da scegliere";
+const actTitle = a => a.activity ? a.activity.split(" - ")[0] : "Attività da definire";
 // Every link that belongs to a day, for the editor: maps, GetYourGuide, and any URL typed in a field.
 function dayLinks(d){
   const out = [];
@@ -368,7 +368,7 @@ function renderHeader(){
 
 function actRowHTML(a){
   return `<div class="row act ${statusOf(a)}"><div class="ico a">🥾</div><div class="rt">
-      <div class="t">${a.activity?activityHTML(a.activity):`<span class="m">Attività da scegliere</span>`} ${statusTag(a)}</div>
+      <div class="t">${a.activity?activityHTML(a.activity):`<span class="m">Attività da definire</span>`} ${statusTag(a)}</div>
       ${a.meet?`<div class="m">📍 <a href="${meetUrl(a)}" target="_blank" rel="noopener">${esc(a.meet)}</a></div>`:""}
       ${a.actDetail?`<div class="m">${esc(a.actDetail)}</div>`:""}
       ${a.costNum!==null?`<div class="cost">€ ${esc(a.costRaw)} a persona</div>`:""}${linkBtn(a.actLink)}</div></div>`;
@@ -485,7 +485,7 @@ let editKey = null, editSnap = "";
 function fieldHTML([f,label,type], value, actIdx){
   const a = actIdx === undefined ? "" : ` data-a="${actIdx}"`;
   let input;
-  if(type==="status") input = `<select data-f="${f}"${a}>${["ok","booked","pending","choose"].map(s=>`<option value="${s}" ${s===value?"selected":""}>${isGreen(s)?"🟢":s==="pending"?"🟡":"🔴"} ${STATUS[s].label}</option>`).join("")}</select>`;
+  if(type==="status") input = `<select data-f="${f}"${a}>${["ok","booked","pending","choose"].map(s=>`<option value="${s}" ${s===value?"selected":""}>${s==="ok"?"✅":s==="booked"?"🟢":s==="pending"?"🟡":"🔴"} ${STATUS[s].label}</option>`).join("")}</select>`;
   else if(type==="area") input = `<textarea data-f="${f}"${a}>${esc(value)}</textarea>`;
   else input = `<input data-f="${f}"${a} type="${type==="date"?"date":type==="url"?"url":"text"}" ${type==="url"?'inputmode="url" autocapitalize="off"':""} value="${esc(value)}">`;
   return `<div class="fld"><label>${esc(label)}</label>${input}</div>`;
