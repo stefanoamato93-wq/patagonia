@@ -164,7 +164,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v3.1";
+const APP_VERSION = "v3.2";
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
 const firebaseConfig = {
@@ -341,7 +341,7 @@ function renderTodo(){
   const sortBtns = `<div class="sortbar">Ordina: ${[["color","Colore"],["day","Giorno"]].map(([k,l])=>`<button class="chip ${sortMode===k?"on":""}" data-sort="${k}">${l}</button>`).join("")}</div>`;
   const itemHTML = d => `<div class="todo">
       <span class="dot ${statusOf(d)}"></span>
-      <div class="tx">${d.activity?esc(d.activity.split(" - ")[0]):"Attività da scegliere"}<div class="grp">${fmtD(d.date)} · ${esc(d.city)}${d.costNum!==null?` · €${esc(d.costRaw)}`:""}${d.actDetail?` · ${esc(d.actDetail)}`:""}</div></div>
+      <div class="tx" data-goto="${d.key}" style="cursor:pointer">${d.activity?esc(d.activity.split(" - ")[0]):"Attività da scegliere"}<div class="grp">${fmtD(d.date)} · ${esc(d.city)}${d.costNum!==null?` · €${esc(d.costRaw)}`:""}${d.actDetail?` · ${esc(d.actDetail)}`:""}</div></div>
       ${statusTag(d)}</div>`;
   if(sortMode === "day"){
     $("#bookList").innerHTML = sortBtns + (slots.map(itemHTML).join("") || `<div class="m">Nessuna attività</div>`);
@@ -473,6 +473,16 @@ function addTodo(text, group=""){
 document.addEventListener("click", e=>{
   const c = e.target.closest("[data-copy]");
   if(c){ navigator.clipboard?.writeText(c.dataset.copy).then(()=>toast("Copiato: "+c.dataset.copy)); return; }
+  // Da fare -> tap an activity: go to that day in Giorni and open its editor
+  const go = e.target.closest("[data-goto]");
+  if(go){
+    const key = go.dataset.goto;
+    document.querySelector('nav button[data-v="days"]').click();
+    const card = document.getElementById("d-"+key);
+    if(card){ card.scrollIntoView({block:"start"}); window.scrollBy(0,-10); }
+    openEditor(key);
+    return;
+  }
   const so = e.target.closest("[data-sort]");
   if(so){ sortMode = so.dataset.sort; localStorage.setItem(SORT_KEY, sortMode); renderTodo(); return; }
   const ed = e.target.closest("[data-edit]");
