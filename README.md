@@ -65,6 +65,9 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Until it is connected, edit taps show "Attendi, mi collego…".
 
 ## Conventions
+- **No emoji anywhere (Stefano's rule for all his apps).** Icons are simple line SVGs in `IC` (built with `SVG()`,
+  24x24, stroke 1.7, `currentColor`), the same style as Expense Tracker v2. Static HTML uses `<span data-ic="name">`,
+  filled at start-up; templates use `${IC.name}`. Typographic arrows in text (→) are fine.
 - No zoom on double tap (viewport `maximum-scale=1, user-scalable=no` + `touch-action: manipulation`, inputs 16px).
 - Editor dismissal: tapping the backdrop or Chiudi with unsaved edits asks Salva / Continua a modificare / Annulla modifiche
   (`askDiscard` + `#confirmModal`); with no edits it just closes.
@@ -74,6 +77,8 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v5.0 (6 Dec 2026): all emoji replaced by simple line SVG icons (`IC`): title, bottom bar, flight/hotel/activity rows,
+  links, map pin, ticket, edit pencil, reorder arrows, backup, copy hotel. Status menu and "move to day" menu are text only.
 - v4.6 (6 Dec 2026): Giorni grouped by place: consecutive days with the same city get a header (place, date range, number of days)
   and their own colour (left edge, light tint, date number). The same place keeps the same colour when you come back
   (e.g. Buenos Aires). Colours: `PLACE_COLORS`; grouping: `placeGroups()`.
