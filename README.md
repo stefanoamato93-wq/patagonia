@@ -11,7 +11,14 @@ Since v2 the site does NOT read the Google Sheet any more. All data lives in **F
 a top-level `patagonia` node is denied by the rules). Everything is edited from the site.
 
 - `trip/days/{yyyy-mm-dd}` = `{city, hotel, platform, booking, hotelNote, hotelLink, airline, flightCode,
-  flight, flightNote, flightLink, activity, meet, actDetail, cost, actStatus, actLink}` (all strings; links optional, http/https only).
+  flight, flightNote, flightLink, extraLinks, acts}` (all strings; links optional, http/https only).
+  - `extraLinks` (v4) = any number of links for the day, one per line, optional name before the URL ("Meteo https://...").
+    Shown as a 🔗 row on the day card and in the editor's Link section.
+  - `acts/{id}` (v4, several activities per day) = `{order, activity, meet, actDetail, cost, actStatus, actLink}`.
+    **Legacy (v1-v3):** a day may still carry those activity fields directly on the day instead of `acts`;
+    `rawActs()` reads them as one activity with id `a0`. Saving the day in the editor, or tapping its status tag,
+    rewrites it to `acts` and drops the legacy fields. Backup of the data before v4: `backup_trip_2026-12-06_before-v4.json`.
+  Activity fields:
   - `flight` format: `FCO-EZE 18:15-4:40` (arrival earlier than departure = +1 day).
   - `cost` = EUR per person; the first number is summed (e.g. "100 senza giro / 500 con" counts 100).
   - `actStatus` = activity status (v3): `ok` = paid and confirmed (green), `booked` = booked, not paid yet
@@ -20,8 +27,10 @@ a top-level `patagonia` node is denied by the rules). Everything is edited from 
     (cycles red -> yellow -> booked -> paid -> red)
     or in the day editor ("Stato"). If empty, a default is guessed: booking detail (`actDetail`), "non serve prenotare"
     or an old `booked` flag = ok; activity written = pending; no activity = choose.
-  - A day shows an activity row if it has an activity or a hotel (travel days included, e.g. Ushuaia day 1).
-    With no activity it shows red "Attività da scegliere". Night-flight days with no hotel show no row.
+  - A day shows one row per activity. A day with a hotel and no activity (travel days included, e.g. Ushuaia day 1)
+    shows one red "Attività da scegliere" placeholder (its tag opens the editor). Night-flight days with no hotel show no row.
+  - Day editor: "Attività" section with one block per activity, "+ Aggiungi attività", "Rimuovi" per block.
+    A block with nothing written (status alone) is not saved.
 - `trip/ideas/{id}` = `{text, group}` (group = zone, UPPERCASE, e.g. USHUAIA).
 - `trip/links/{id}` = `{label, url}` (only http/https links are opened).
 - `todos/{id}` = `{text, group, done, created}` shared to-do list.
@@ -64,6 +73,8 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v4.0 (6 Dec 2026): several activities per day (`acts`), each with its own status, cost and link; "Altri link" per day
+  (`extraLinks`, any number). Old single-activity days are read as before and converted when saved.
 - v3.7 (6 Dec 2026): optional link per hotel, flight and activity (`hotelLink`, `flightLink`, `actLink`), set in the day editor,
   shown as "🔗 site" on day cards, Voli and Hotel, and in the editor's Link section.
 - v3.6 (6 Dec 2026): new status "prenotata, da pagare" (green, dashed tag).

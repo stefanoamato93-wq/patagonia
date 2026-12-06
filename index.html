@@ -71,6 +71,8 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .dot.booked{background:transparent;border:2px solid var(--green);width:9px;height:9px;box-sizing:border-box}
 .dot.ok{background:var(--green)}.dot.pending{background:var(--amber)}.dot.choose{background:var(--red)}
 .dlink{display:block;padding:9px 12px;margin-bottom:6px;border-radius:12px;background:var(--card2);border:1px solid var(--line);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.actblock{border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px;background:rgba(255,255,255,.02)}
+.actbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .sortbar{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px}
 .chip{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
 .chip.on{background:var(--accent);color:#08202e;border-color:var(--accent);font-weight:600}
@@ -170,7 +172,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v3.7";
+const APP_VERSION = "v4.0";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -201,7 +203,16 @@ function needDb(){ if(db) return true; toast("Attendi, mi collego…"); return f
 // ---------- model ----------
 let data = {trip:{days:{},ideas:{},links:{}}, todos:{}, booked:{}};
 let trip = null;
-const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","hotelLink","airline","flightCode","flight","flightNote","flightLink","activity","meet","actDetail","cost","actStatus","actLink"];
+// Day-level fields. Activities live in trip/days/{key}/acts/{id} (v4: several per day).
+const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","hotelLink","airline","flightCode","flight","flightNote","flightLink","extraLinks"];
+// extraLinks = free text, any number of URLs (one per line, optional name before it: "Meteo https://...")
+function extraLinkList(s){
+  return String(s||"").split(/\n+/).map(l=>l.trim()).filter(Boolean).flatMap(l=>{
+    const urls = l.match(URL_RE) || []; const name = l.replace(URL_RE,"").replace(/[-–:|]+\s*$/,"").trim();
+    return urls.map(u=>({label: name || u.replace(/^https?:\/\/(www\.)?/,"").split(/[/?#]/)[0], url:u}));
+  });
+}
+const ACT_FIELDS = ["activity","meet","actDetail","cost","actStatus","actLink"];
 // optional link per hotel / flight / activity; only http(s) is shown
 const linkBtn = u => /^https?:\/\//i.test(u||"") ? `<div class="m">🔗 <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,"").split(/[/?#]/)[0])}</a></div>` : "";
 const STATUS = {
@@ -215,15 +226,36 @@ const ORDER = ["choose","pending","booked","ok"];   // red, yellow, green (booke
 const isGreen = s => s==="ok" || s==="booked";
 const SORT_KEY = "patagonia_sort";
 let sortMode = localStorage.getItem(SORT_KEY) === "day" ? "day" : "color";   // "Stato attività" order, per device
+const newActId = () => "a" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+function parseCost(s){
+  const n = parseFloat((String(s||"").match(/\d+(?:[.,]\d+)?/)||[""])[0].replace(",","."));
+  return isNaN(n) ? null : n;
+}
+// Raw activities of a stored day, as {id: {...}}: the acts node, or the legacy v3 single-activity fields.
+function rawActs(v){
+  if(v?.acts && typeof v.acts === "object") return v.acts;
+  if(ACT_FIELDS.some(f => clean(v?.[f]))){ const a = {}; ACT_FIELDS.forEach(f => a[f] = clean(v[f])); return {a0:a}; }
+  return {};
+}
 
 function buildTrip(raw){
   const t = raw || {};
   const days = Object.entries(t.days||{}).sort(([a],[b])=>a<b?-1:1).map(([key,v])=>{
     const d = {key, date:fromKey(key)};
     DAY_FIELDS.forEach(f => d[f] = clean(v?.[f]));
-    d.costRaw = d.cost;
-    const n = parseFloat((d.cost.match(/\d+(?:[.,]\d+)?/)||[""])[0].replace(",","."));
-    d.costNum = isNaN(n) ? null : n;
+    d.acts = Object.entries(rawActs(v))
+      .sort(([ia,a],[ib,b]) => ((a?.order??0)-(b?.order??0)) || (ia<ib?-1:1))
+      .map(([id,a]) => {
+        const x = {id, key, date:d.date, city:d.city};
+        ACT_FIELDS.forEach(f => x[f] = clean(a?.[f]));
+        x.costRaw = x.cost; x.costNum = parseCost(x.cost);
+        return x;
+      });
+    // A day we sleep somewhere (hotel) with no activity shows one red "da scegliere" placeholder.
+    // Night-flight days (no hotel) have none.
+    d.slots = d.acts.length ? d.acts : (d.hotel ? [{id:null, placeholder:true, key, date:d.date, city:d.city,
+      activity:"", meet:"", actDetail:"", cost:"", costRaw:"", costNum:null, actStatus:"", actLink:""}] : []);
     return d;
   });
   const stays=[];
@@ -244,10 +276,12 @@ function buildTrip(raw){
   });
   const ideas = Object.entries(t.ideas||{}).map(([id,v])=>({id, text:clean(v?.text), group:clean(v?.group)})).filter(x=>x.text);
   const links = Object.entries(t.links||{}).map(([id,v])=>({id, label:clean(v?.label), url:clean(v?.url)})).filter(x=>x.url);
-  if(!days.length) return {days, stays, flights, ideas, links, actDays:[], start:null, end:null};
+  const allActs = days.flatMap(d=>d.acts);
+  const allSlots = days.flatMap(d=>d.slots);
+  if(!days.length) return {days, stays, flights, ideas, links, allActs, allSlots, start:null, end:null};
   const end = new Date(days[days.length-1].date);
   if(flights.length && flights[flights.length-1].overnight && flights[flights.length-1].key===days[days.length-1].key) end.setDate(end.getDate()+1);
-  return {days, stays, flights, ideas, links, actDays:days.filter(d=>d.activity), start:days[0].date, end};
+  return {days, stays, flights, ideas, links, allActs, allSlots, start:days[0].date, end};
 }
 
 // ---------- render ----------
@@ -256,6 +290,7 @@ const AIRPORT = {FCO:"Roma Fiumicino",EZE:"Buenos Aires Ezeiza",AEP:"Buenos Aire
 
 const URL_RE = /https?:\/\/[^\s<>"']+/gi;
 const gygUrl = text => `https://www.getyourguide.com/s/?q=${encodeURIComponent(text.split(/ - | \(/)[0])}`;
+const meetUrl = a => maps(a.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+a.city);
 function linkify(text){
   // escape first, then turn plain URLs into links
   return esc(text).replace(URL_RE, u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\//,"").slice(0,40)}…</a>`);
@@ -264,32 +299,38 @@ function activityHTML(text){
   // "GYG" becomes a GetYourGuide search link for the activity; plain URLs become links
   return linkify(text).replace(/\bGYG\b/g, `<a href="${gygUrl(text)}" target="_blank" rel="noopener">GetYourGuide</a>`);
 }
+const actTitle = a => a.activity ? a.activity.split(" - ")[0] : "Attività da scegliere";
 // Every link that belongs to a day, for the editor: maps, GetYourGuide, and any URL typed in a field.
 function dayLinks(d){
   const out = [];
+  const urls = (s, name) => (String(s||"").match(URL_RE)||[]).forEach(u => out.push({icon:"🔗",
+    label:(name?name+" · ":"") + u.replace(/^https?:\/\/(www\.)?/,""), url:u}));
   if(d.hotel) out.push({icon:"🛏️", label:d.hotel, url:maps(d.hotel+" "+d.city)});
-  if(d.meet) out.push({icon:"📍", label:d.meet, url:maps(d.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+d.city)});
-  if(/\bGYG\b/.test(d.activity||"")) out.push({icon:"🎟️", label:"GetYourGuide", url:gygUrl(d.activity)});
-  const NAMES = {hotelLink:"Link hotel", flightLink:"Link volo", actLink:"Link attività"};
-  DAY_FIELDS.forEach(f => (String(d[f]||"").match(URL_RE)||[]).forEach(u => out.push({icon:"🔗",
-    label:(NAMES[f]?NAMES[f]+" · ":"") + u.replace(/^https?:\/\/(www\.)?/,""), url:u})));
+  DAY_FIELDS.filter(f=>f!=="extraLinks").forEach(f => urls(d[f], f==="hotelLink"?"Link hotel":f==="flightLink"?"Link volo":""));
+  extraLinkList(d.extraLinks).forEach(l => out.push({icon:"🔗", label:l.label, url:l.url}));
+  d.acts.forEach(a => {
+    const n = d.acts.length > 1 ? " – " + actTitle(a).slice(0,30) : "";
+    if(a.meet) out.push({icon:"📍", label:a.meet, url:meetUrl(a)});
+    if(/\bGYG\b/.test(a.activity)) out.push({icon:"🎟️", label:"GetYourGuide"+n, url:gygUrl(a.activity)});
+    ACT_FIELDS.forEach(f => urls(a[f], f==="actLink" ? "Link attività"+n : ""));
+  });
   return out;
 }
-// A day "has an activity slot" if it has an activity, or we sleep somewhere that night (hotel),
-// travel days included (e.g. Ushuaia day 1). Night-flight days (no hotel) have no slot.
-const hasSlot = d => !!d.activity || !!d.hotel;
-// Status saved in trip/days/{key}/actStatus; if empty, a default is guessed:
+// Status saved per activity (actStatus); if empty, a default is guessed:
 // booking detail or "non serve prenotare" = ok, activity written = pending, nothing = choose.
-function statusOf(d){
-  if(STATUS[d.actStatus]) return d.actStatus;
-  if(!d.activity) return "choose";
-  if(d.actDetail || /non serve prenotare/i.test(d.activity) || data.booked?.[d.key]) return "ok";
+function statusOf(a){
+  if(STATUS[a.actStatus]) return a.actStatus;
+  if(!a.activity) return "choose";
+  if(a.actDetail || /non serve prenotare/i.test(a.activity) || (a.id==="a0" && data.booked?.[a.key])) return "ok";
   return "pending";
 }
-function statusTag(d){
-  const s = statusOf(d);
-  return `<span class="tag ${s}" data-st="${d.key}" title="Tocca per cambiare">${STATUS[s].label}</span>`;
+function statusTag(a){
+  const s = statusOf(a);
+  // a placeholder has nothing to change yet: tapping it opens the day editor
+  const attr = a.placeholder ? `data-goto="${a.key}"` : `data-st="${a.key}|${a.id}"`;
+  return `<span class="tag ${s}" ${attr} title="Tocca per cambiare">${STATUS[s].label}</span>`;
 }
+const sumCost = list => list.reduce((s,a)=>s+(a.costNum||0),0);
 
 function renderHeader(){
   const t = today0(), {start,end} = trip;
@@ -303,12 +344,19 @@ function renderHeader(){
     pills.push(`<span class="pill">Giorno <b>${Math.round((t-start)/msDay)+1}</b> di ${Math.round((end-start)/msDay)+1}</span>`);
     if(d) pills.push(`<span class="pill">Oggi: <b>${esc(d.city)}</b></span>`);
   } else pills.push(`<span class="pill">Viaggio finito 🧉</span>`);
-  const tot = trip.days.reduce((s,d)=>s+(d.costNum||0),0);
-  pills.push(`<span class="pill">Attività <b>€${tot}</b> a testa</span>`);
-  const cnt = {ok:0,pending:0,choose:0}; trip.days.filter(hasSlot).forEach(d=>{ const s=statusOf(d); cnt[isGreen(s)?"ok":s]++; });
+  pills.push(`<span class="pill">Attività <b>€${sumCost(trip.allActs)}</b> a testa</span>`);
+  const cnt = {ok:0,pending:0,choose:0}; trip.allSlots.forEach(a=>{ const s=statusOf(a); cnt[isGreen(s)?"ok":s]++; });
   pills.push(`<span class="pill">${["ok","pending","choose"].map(s=>`<span class="dot ${s}"></span><b>${cnt[s]}</b>`).join(" &nbsp;")}</span>`);
   $("#count").innerHTML = pills.join("");
   $("#sub").textContent = `${fmtD(start)} ${start.getFullYear()} – ${fmtD(end)} ${end.getFullYear()} · ${trip.stays.length} hotel · ${trip.flights.length} voli`;
+}
+
+function actRowHTML(a){
+  return `<div class="row act ${statusOf(a)}"><div class="ico a">🥾</div><div class="rt">
+      <div class="t">${a.activity?activityHTML(a.activity):`<span class="m">Attività da scegliere</span>`} ${statusTag(a)}</div>
+      ${a.meet?`<div class="m">📍 <a href="${meetUrl(a)}" target="_blank" rel="noopener">${esc(a.meet)}</a></div>`:""}
+      ${a.actDetail?`<div class="m">${esc(a.actDetail)}</div>`:""}
+      ${a.costNum!==null?`<div class="cost">€ ${esc(a.costRaw)} a persona</div>`:""}${linkBtn(a.actLink)}</div></div>`;
 }
 
 function renderDays(){
@@ -325,11 +373,9 @@ function renderDays(){
       <div class="t"><a href="${maps(d.hotel+" "+d.city)}" target="_blank" rel="noopener">${esc(d.hotel)}</a></div>
       <div class="m">${esc(d.platform)}${d.booking?` · <span class="code" data-copy="${esc(d.booking)}">${esc(d.booking)}</span>`:""}</div>
       ${d.hotelNote?`<div class="note">${esc(d.hotelNote)}</div>`:""}${linkBtn(d.hotelLink)}</div></div>`);
-    if(hasSlot(d)) parts.push(`<div class="row act ${statusOf(d)}"><div class="ico a">🥾</div><div class="rt">
-      <div class="t">${d.activity?activityHTML(d.activity):`<span class="m">Attività da scegliere</span>`} ${statusTag(d)}</div>
-      ${d.meet?`<div class="m">📍 <a href="${maps(d.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+d.city)}" target="_blank" rel="noopener">${esc(d.meet)}</a></div>`:""}
-      ${d.actDetail?`<div class="m">${esc(d.actDetail)}</div>`:""}
-      ${d.costNum!==null?`<div class="cost">€ ${esc(d.costRaw)} a persona</div>`:""}${linkBtn(d.actLink)}</div></div>`);
+    d.slots.forEach(a => parts.push(actRowHTML(a)));
+    const xl = extraLinkList(d.extraLinks);
+    if(xl.length) parts.push(`<div class="row"><div class="ico">🔗</div><div class="rt">${xl.map(l=>`<div class="m"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></div>`).join("")}</div></div>`);
     return `<div class="card ${cls}" id="d-${d.key}"><div class="dhead">
       <div class="dcity">${esc(d.city||"—")}</div><div class="dnum">Giorno ${i+1} · ${fmtD(d.date)}<button class="edit" data-edit="${d.key}" aria-label="Modifica">✏️</button></div></div>${parts.join("")}</div>`;
   }).join("");
@@ -365,26 +411,26 @@ function renderTodo(){
       <div class="tx">${esc(t.text)}${t.group?`<div class="grp">${esc(t.group)}</div>`:""}</div>
       <button class="del" data-del="${t.id}" aria-label="Elimina">×</button></div>`).join("")
     : `<div class="m">${db?"Niente da fare 🎉":"Caricamento…"}</div>`;
-  const slots = trip.days.filter(hasSlot);
+  const slots = trip.allSlots;
   const sortBtns = `<div class="sortbar">Ordina: ${[["color","Colore"],["day","Giorno"]].map(([k,l])=>`<button class="chip ${sortMode===k?"on":""}" data-sort="${k}">${l}</button>`).join("")}</div>`;
-  const itemHTML = d => `<div class="todo">
-      <span class="dot ${statusOf(d)}"></span>
-      <div class="tx" data-goto="${d.key}" style="cursor:pointer">${d.activity?esc(d.activity.split(" - ")[0]):"Attività da scegliere"}<div class="grp">${fmtD(d.date)} · ${esc(d.city)}${d.costNum!==null?` · €${esc(d.costRaw)}`:""}${d.actDetail?` · ${esc(d.actDetail)}`:""}</div></div>
-      ${statusTag(d)}</div>`;
+  const itemHTML = a => `<div class="todo">
+      <span class="dot ${statusOf(a)}"></span>
+      <div class="tx" data-goto="${a.key}" style="cursor:pointer">${esc(actTitle(a))}<div class="grp">${fmtD(a.date)} · ${esc(a.city)}${a.costNum!==null?` · €${esc(a.costRaw)}`:""}${a.actDetail?` · ${esc(a.actDetail)}`:""}</div></div>
+      ${statusTag(a)}</div>`;
   if(sortMode === "day"){
     $("#bookList").innerHTML = sortBtns + (slots.map(itemHTML).join("") || `<div class="m">Nessuna attività</div>`);
     return;
   }
   $("#bookList").innerHTML = sortBtns + ORDER.map(s=>{
-    const l = slots.filter(d=>statusOf(d)===s);
+    const l = slots.filter(a=>statusOf(a)===s);
     if(!l.length) return "";
     return `<div class="grp" style="margin-top:6px"><span class="dot ${s}"></span>${STATUS[s].short} (${l.length})</div>` + l.map(itemHTML).join("");
   }).join("") || `<div class="m">Nessuna attività</div>`;
 }
 
 function renderInfo(){
-  const tot = trip.days.reduce((s,d)=>s+(d.costNum||0),0);
-  const costRows = trip.days.filter(d=>d.costNum!==null).map(d=>`<div class="todo"><div class="tx">${esc(d.activity.split(" - ")[0])}<div class="grp">${fmtD(d.date)}</div></div><div class="cost">€ ${esc(d.costRaw)}</div></div>`).join("");
+  const tot = sumCost(trip.allActs);
+  const costRows = trip.allActs.filter(a=>a.costNum!==null).map(a=>`<div class="todo"><div class="tx">${esc(actTitle(a))}<div class="grp">${fmtD(a.date)}</div></div><div class="cost">€ ${esc(a.costRaw)}</div></div>`).join("");
   const byG = {};
   trip.ideas.forEach(i=>(byG[i.group||"Altro"] ||= []).push(i));
   const groups = Object.keys(byG);
@@ -413,37 +459,63 @@ const SECTIONS = [
   ["Giorno", [["date","Data","date"],["city","Dove dormiamo (città)"]]],
   ["Hotel", [["hotel","Hotel"],["platform","Piattaforma","",true],["booking","N. prenotazione","",true],["hotelNote","Note hotel","area"],["hotelLink","Link hotel (https://…)","url"]]],
   ["Volo", [["airline","Compagnia"],["flightCode","Codice prenotazione","",true],["flight","Tratta e orari (es. FCO-EZE 18:15-4:40)"],["flightNote","Note volo"],["flightLink","Link volo (https://…)","url"]]],
-  ["Attività", [["actStatus","Stato","status"],["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione"],["cost","Costo € a persona","",true],["actLink","Link attività (https://…)","url"]]],
+  ["Altri link", [["extraLinks","Uno per riga, con un nome davanti se vuoi (es. Meteo https://…)","area"]]],
 ];
+const ACT_FORM = [["actStatus","Stato","status"],["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione"],["cost","Costo € a persona","",true],["actLink","Link attività (https://…)","url"]];
 let editKey = null, editSnap = "";
+
+function fieldHTML([f,label,type], value, actIdx){
+  const a = actIdx === undefined ? "" : ` data-a="${actIdx}"`;
+  let input;
+  if(type==="status") input = `<select data-f="${f}"${a}>${["ok","booked","pending","choose"].map(s=>`<option value="${s}" ${s===value?"selected":""}>${isGreen(s)?"🟢":s==="pending"?"🟡":"🔴"} ${STATUS[s].label}</option>`).join("")}</select>`;
+  else if(type==="area") input = `<textarea data-f="${f}"${a}>${esc(value)}</textarea>`;
+  else input = `<input data-f="${f}"${a} type="${type==="date"?"date":type==="url"?"url":"text"}" ${type==="url"?'inputmode="url" autocapitalize="off"':""} value="${esc(value)}">`;
+  return `<div class="fld"><label>${esc(label)}</label>${input}</div>`;
+}
+function fieldsHTML(fields, get, actIdx){
+  let h = "", i = 0;
+  while(i < fields.length){
+    if(fields[i][3] && fields[i+1]?.[3]){ h += `<div class="two">${fieldHTML(fields[i], get(fields[i][0]), actIdx)}${fieldHTML(fields[i+1], get(fields[i+1][0]), actIdx)}</div>`; i+=2; }
+    else { h += fieldHTML(fields[i], get(fields[i][0]), actIdx); i++; }
+  }
+  return h;
+}
+let actSeq = 0;   // unique index for activity blocks in the open editor
+function actBlockHTML(a){
+  const i = actSeq++;
+  const st = a.id ? statusOf(a) : (a.actStatus || "choose");
+  return `<div class="actblock" data-ablock="${i}" data-aid="${esc(a.id||"")}">
+    <div class="actbar"><span class="grp">Attività</span><button class="btn danger" data-arem="${i}" style="padding:5px 10px;font-size:13px">Rimuovi</button></div>
+    ${fieldsHTML(ACT_FORM, f => f==="actStatus" ? st : (a[f]||""), i)}</div>`;
+}
 function formValues(){
-  const v = {}; document.querySelectorAll("#sheet [data-f]").forEach(el=>v[el.dataset.f]=clean(el.value)); return v;
+  const v = {};
+  document.querySelectorAll("#sheet [data-f]:not([data-a])").forEach(el=>v[el.dataset.f]=clean(el.value));
+  v.acts = [...document.querySelectorAll("#sheet [data-ablock]")].map(b => {
+    const a = {id:b.dataset.aid};
+    b.querySelectorAll("[data-f]").forEach(el => a[el.dataset.f] = clean(el.value));
+    return a;
+  });
+  return v;
 }
 function openEditor(key){
   editKey = key || null;
-  const d = key ? (data.trip.days||{})[key] || {} : {};
+  const raw = key ? (data.trip.days||{})[key] || {} : {};
+  const d = key ? trip.days.find(x=>x.key===key) : null;
   let defDate = key;
   if(!key){ const last = trip.days[trip.days.length-1]; const n = last ? new Date(last.date) : today0(); if(last) n.setDate(n.getDate()+1); defDate = keyD(n); }
-  const val = f => f==="date" ? defDate : esc(d[f]||"");
-  const curSt = key ? statusOf(trip.days.find(x=>x.key===key) || {}) : "choose";
-  const fld = ([f,label,type]) => `<div class="fld"><label>${esc(label)}</label>${type==="status"
-      ? `<select data-f="${f}">${["ok","booked","pending","choose"].map(s=>`<option value="${s}" ${s===curSt?"selected":""}>${isGreen(s)?"🟢":s==="pending"?"🟡":"🔴"} ${STATUS[s].label}</option>`).join("")}</select>`
-      : type==="area"
-      ? `<textarea data-f="${f}">${val(f)}</textarea>`
-      : `<input data-f="${f}" type="${type==="date"?"date":type==="url"?"url":"text"}" ${type==="url"?'inputmode="url" autocapitalize="off"':""} value="${val(f)}">`}</div>`;
-  const sec = ([title, fields]) => {
-    let h = `<div class="fsec">${title}</div>`, i = 0;
-    while(i < fields.length){
-      if(fields[i][3] && fields[i+1]?.[3]){ h += `<div class="two">${fld(fields[i])}${fld(fields[i+1])}</div>`; i+=2; }
-      else { h += fld(fields[i]); i++; }
-    }
-    return h;
-  };
+  actSeq = 0;
   // copy hotel from the previous night, handy for multi-night stays
   const prevBtn = `<button class="btn ghost" id="copyPrev" style="margin-top:4px;font-size:13px;padding:7px 10px">↺ Copia hotel dal giorno prima</button>`;
-  const links = key ? dayLinks({...d, city:d.city||""}) : [];
+  const links = d ? dayLinks(d) : [];
   const linksHTML = links.length ? `<div class="fsec">Link</div>${links.map(l=>`<a class="dlink" href="${esc(l.url)}" target="_blank" rel="noopener">${l.icon} ${esc(l.label)}</a>`).join("")}` : "";
-  $("#sheet").innerHTML = `<h3>${key?"Modifica giorno":"Nuovo giorno"}</h3>${linksHTML}${SECTIONS.map(sec).join("").replace('<div class="fsec">Hotel</div>','<div class="fsec">Hotel</div>'+prevBtn)}
+  const get = f => f==="date" ? defDate : (raw[f]||"");
+  const acts = d && d.acts.length ? d.acts : [{id:"", actStatus:"choose"}];
+  $("#sheet").innerHTML = `<h3>${key?"Modifica giorno":"Nuovo giorno"}</h3>${linksHTML}
+    ${SECTIONS.map(([title, fields]) => `<div class="fsec">${title}</div>${title==="Hotel"?prevBtn:""}${fieldsHTML(fields, get)}`).join("")}
+    <div class="fsec">Attività</div>
+    <div id="actList">${acts.map(actBlockHTML).join("")}</div>
+    <button class="btn ghost wide" id="actAdd">+ Aggiungi attività</button>
     <div class="sbar">${key?`<button class="btn danger" id="eDel">Elimina</button>`:""}<button class="btn ghost" id="eCancel">Chiudi</button><button class="btn" id="eSave">Salva</button></div>`;
   editSnap = JSON.stringify(formValues());
   $("#editor").classList.add("on"); document.body.classList.add("modal-open");
@@ -454,10 +526,20 @@ async function saveEditor(){
   if(!needDb()) return;
   const v = formValues();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date)){ toast("Metti una data"); return; }
-  const newKey = v.date; delete v.date;
+  const newKey = v.date;
   if(newKey !== editKey && (data.trip.days||{})[newKey]){ toast("Esiste già un giorno con questa data"); return; }
-  const upd = {}; upd[`trip/days/${newKey}`] = v;
-  if(editKey && editKey !== newKey){ upd[`trip/days/${editKey}`] = null; upd[`booked/${editKey}`] = null; }
+  const day = {}; DAY_FIELDS.forEach(f => day[f] = v[f] || "");
+  // keep only activity blocks with something written in them (a status alone does not count)
+  const acts = {};
+  v.acts.filter(a => ["activity","meet","actDetail","cost","actLink"].some(f => a[f])).forEach((a,i) => {
+    const id = a.id || newActId(); const x = {order:i};
+    ACT_FIELDS.forEach(f => x[f] = a[f] || "");
+    acts[id] = x;
+  });
+  if(Object.keys(acts).length) day.acts = acts;
+  const upd = {}; upd[`trip/days/${newKey}`] = day;   // whole day: also drops the legacy single-activity fields
+  if(editKey && editKey !== newKey){ upd[`trip/days/${editKey}`] = null; }
+  if(editKey) upd[`booked/${editKey}`] = null;
   try{ await update(ref(db, ROOT), upd); toast("Salvato"); closeEditor(); }
   catch(e){ console.error(e); toast("Errore nel salvataggio"); }
 }
@@ -473,6 +555,19 @@ $("#editor").addEventListener("click", e=>{
   if(e.target.id==="editor"){ dirty() ? askDiscard(saveEditor, closeEditor) : closeEditor(); return; }
   if(e.target.id==="eCancel"){ dirty() ? askDiscard(saveEditor, closeEditor) : closeEditor(); return; }
   if(e.target.id==="eSave"){ saveEditor(); return; }
+  if(e.target.id==="actAdd"){
+    $("#actList").insertAdjacentHTML("beforeend", actBlockHTML({id:"", actStatus:"choose"}));
+    const blocks = document.querySelectorAll("#sheet [data-ablock]");
+    blocks[blocks.length-1].querySelector('[data-f="activity"]').focus();
+    return;
+  }
+  const rem = e.target.closest("[data-arem]");
+  if(rem){
+    const b = document.querySelector(`#sheet [data-ablock="${rem.dataset.arem}"]`);
+    const txt = b.querySelector('[data-f="activity"]').value.trim();
+    if(!txt || confirm(`Rimuovere "${txt.slice(0,40)}"?`)) b.remove();
+    return;
+  }
   if(e.target.id==="eDel"){
     if(!needDb()) return;
     if(confirm("Eliminare questo giorno?")){
@@ -485,7 +580,7 @@ $("#editor").addEventListener("click", e=>{
     const p = new Date(fromKey(cur)); p.setDate(p.getDate()-1);
     const prev = (data.trip.days||{})[keyD(p)];
     if(!prev){ toast("Nessun giorno prima"); return; }
-    ["city","hotel","platform","booking"].forEach(f=>{ const el=$(`#sheet [data-f="${f}"]`); if(el) el.value = prev[f]||""; });
+    ["city","hotel","platform","booking"].forEach(f=>{ const el=$(`#sheet [data-f="${f}"]:not([data-a])`); if(el) el.value = prev[f]||""; });
     toast("Hotel copiato");
   }
 });
@@ -521,9 +616,19 @@ document.addEventListener("click", e=>{
   if(!needDb()) return;
   const st = e.target.closest("[data-st]");
   if(st){
-    const d = trip.days.find(x=>x.key===st.dataset.st); if(!d) return;
-    const next = NEXT_STATUS[statusOf(d)];
-    set(ref(db,`${ROOT}/trip/days/${d.key}/actStatus`), next).then(()=>toast(STATUS[next].label));
+    const [key, id] = st.dataset.st.split("|");
+    const d = trip.days.find(x=>x.key===key); const a = d?.acts.find(x=>x.id===id); if(!a) return;
+    const next = NEXT_STATUS[statusOf(a)];
+    const raw = (data.trip.days||{})[key] || {};
+    if(raw.acts){
+      set(ref(db,`${ROOT}/trip/days/${key}/acts/${id}/actStatus`), next).then(()=>toast(STATUS[next].label));
+    } else {
+      // legacy single-activity day: move it into acts/a0 with the new status
+      const x = {order:0}; ACT_FIELDS.forEach(f => x[f] = a[f] || ""); x.actStatus = next;
+      const upd = {[`trip/days/${key}/acts/a0`]: x, [`booked/${key}`]: null};
+      ACT_FIELDS.forEach(f => upd[`trip/days/${key}/${f}`] = null);
+      update(ref(db, ROOT), upd).then(()=>toast(STATUS[next].label));
+    }
     return;
   }
   const del = e.target.closest("[data-del]");
