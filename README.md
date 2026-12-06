@@ -14,8 +14,10 @@ a top-level `patagonia` node is denied by the rules). Everything is edited from 
   flight, flightNote, activity, meet, actDetail, cost}` (all strings).
   - `flight` format: `FCO-EZE 18:15-4:40` (arrival earlier than departure = +1 day).
   - `cost` = EUR per person; the first number is summed (e.g. "100 senza giro / 500 con" counts 100).
-  - `actStatus` = activity status (v3): `ok` = paid and confirmed (green), `pending` = chosen but to pay
-    or confirm (yellow), `choose` = still to choose (red). Set it by tapping the status tag (cycles red -> yellow -> green)
+  - `actStatus` = activity status (v3): `ok` = paid and confirmed (green), `booked` = booked, not paid yet
+    (green, dashed tag and hollow dot; counted as green in the header), `pending` = chosen but to pay
+    or confirm (yellow), `choose` = still to choose (red). Set it by tapping the status tag
+    (cycles red -> yellow -> booked -> paid -> red)
     or in the day editor ("Stato"). If empty, a default is guessed: booking detail (`actDetail`), "non serve prenotare"
     or an old `booked` flag = ok; activity written = pending; no activity = choose.
   - A day shows an activity row if it has an activity or a hotel (travel days included, e.g. Ushuaia day 1).
@@ -62,6 +64,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v3.6 (6 Dec 2026): new status "prenotata, da pagare" (green, dashed tag).
 - v3.5 (6 Dec 2026): day editor shows a "Link" section at the top (hotel map, meeting point map, GetYourGuide, any URL typed in a field);
   URLs typed in the activity text are clickable on the day card too.
 - v3.4 (6 Dec 2026): editor opened from Da fare no longer jumps to Giorni; closing it stays in Da fare.

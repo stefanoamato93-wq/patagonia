@@ -64,6 +64,11 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .act.pending .ico.a{background:rgba(242,196,109,.2)}
 .act.choose .ico.a{background:rgba(239,138,138,.2)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
+/* booked = reserved, not paid yet: green too, the tag is dashed to tell it apart */
+.tag.booked{color:var(--green);border-color:rgba(127,209,164,.6);border-style:dashed;background:transparent}
+.act.booked{border-left-color:var(--green);background:rgba(127,209,164,.07)}
+.act.booked .ico.a{background:rgba(127,209,164,.2)}
+.dot.booked{background:transparent;border:2px solid var(--green);width:9px;height:9px;box-sizing:border-box}
 .dot.ok{background:var(--green)}.dot.pending{background:var(--amber)}.dot.choose{background:var(--red)}
 .dlink{display:block;padding:9px 12px;margin-bottom:6px;border-radius:12px;background:var(--card2);border:1px solid var(--line);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sortbar{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:4px}
@@ -165,7 +170,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v3.5";
+const APP_VERSION = "v3.6";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -199,10 +204,13 @@ let trip = null;
 const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","airline","flightCode","flight","flightNote","activity","meet","actDetail","cost","actStatus"];
 const STATUS = {
   ok:      {label:"pagata e confermata", short:"Confermate"},
+  booked:  {label:"prenotata, da pagare", short:"Prenotate, da pagare"},
   pending: {label:"da pagare / confermare", short:"Da pagare / confermare"},
   choose:  {label:"da scegliere", short:"Da scegliere"},
 };
-const NEXT_STATUS = {choose:"pending", pending:"ok", ok:"choose"};
+const NEXT_STATUS = {choose:"pending", pending:"booked", booked:"ok", ok:"choose"};
+const ORDER = ["choose","pending","booked","ok"];   // red, yellow, green (booked), green (paid)
+const isGreen = s => s==="ok" || s==="booked";
 const SORT_KEY = "patagonia_sort";
 let sortMode = localStorage.getItem(SORT_KEY) === "day" ? "day" : "color";   // "Stato attività" order, per device
 
@@ -293,7 +301,7 @@ function renderHeader(){
   } else pills.push(`<span class="pill">Viaggio finito 🧉</span>`);
   const tot = trip.days.reduce((s,d)=>s+(d.costNum||0),0);
   pills.push(`<span class="pill">Attività <b>€${tot}</b> a testa</span>`);
-  const cnt = {ok:0,pending:0,choose:0}; trip.days.filter(hasSlot).forEach(d=>cnt[statusOf(d)]++);
+  const cnt = {ok:0,pending:0,choose:0}; trip.days.filter(hasSlot).forEach(d=>{ const s=statusOf(d); cnt[isGreen(s)?"ok":s]++; });
   pills.push(`<span class="pill">${["ok","pending","choose"].map(s=>`<span class="dot ${s}"></span><b>${cnt[s]}</b>`).join(" &nbsp;")}</span>`);
   $("#count").innerHTML = pills.join("");
   $("#sub").textContent = `${fmtD(start)} ${start.getFullYear()} – ${fmtD(end)} ${end.getFullYear()} · ${trip.stays.length} hotel · ${trip.flights.length} voli`;
@@ -363,7 +371,7 @@ function renderTodo(){
     $("#bookList").innerHTML = sortBtns + (slots.map(itemHTML).join("") || `<div class="m">Nessuna attività</div>`);
     return;
   }
-  $("#bookList").innerHTML = sortBtns + ["choose","pending","ok"].map(s=>{
+  $("#bookList").innerHTML = sortBtns + ORDER.map(s=>{
     const l = slots.filter(d=>statusOf(d)===s);
     if(!l.length) return "";
     return `<div class="grp" style="margin-top:6px"><span class="dot ${s}"></span>${STATUS[s].short} (${l.length})</div>` + l.map(itemHTML).join("");
@@ -415,7 +423,7 @@ function openEditor(key){
   const val = f => f==="date" ? defDate : esc(d[f]||"");
   const curSt = key ? statusOf(trip.days.find(x=>x.key===key) || {}) : "choose";
   const fld = ([f,label,type]) => `<div class="fld"><label>${esc(label)}</label>${type==="status"
-      ? `<select data-f="${f}">${["ok","pending","choose"].map(s=>`<option value="${s}" ${s===curSt?"selected":""}>${s==="ok"?"🟢":s==="pending"?"🟡":"🔴"} ${STATUS[s].label}</option>`).join("")}</select>`
+      ? `<select data-f="${f}">${["ok","booked","pending","choose"].map(s=>`<option value="${s}" ${s===curSt?"selected":""}>${isGreen(s)?"🟢":s==="pending"?"🟡":"🔴"} ${STATUS[s].label}</option>`).join("")}</select>`
       : type==="area"
       ? `<textarea data-f="${f}">${val(f)}</textarea>`
       : `<input data-f="${f}" type="${type==="date"?"date":"text"}" value="${val(f)}">`}</div>`;
