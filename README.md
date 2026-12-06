@@ -74,6 +74,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v4.2 (6 Dec 2026): a hotel or flight note that says it is confirmed (`confermat`/`confirmed`, not `da confermare`) is green; other notes stay yellow.
 - v4.1 (6 Dec 2026): ↑ / ↓ buttons to reorder a day's activities in the editor.
 - v4.0 (6 Dec 2026): several activities per day (`acts`), each with its own status, cost and link; "Altri link" per day
   (`extraLinks`, any number). Old single-activity days are read as before and converted when saved.

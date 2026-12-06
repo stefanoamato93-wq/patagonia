@@ -51,6 +51,7 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .code{font-family:ui-monospace,Consolas,monospace;background:var(--card2);border:1px solid var(--line);
   border-radius:7px;padding:1px 6px;font-size:13px;cursor:pointer;color:var(--ice)}
 .note{color:var(--amber);font-size:13px}
+.note.ok{color:var(--green)}
 .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;margin-left:4px;vertical-align:1px;cursor:pointer;border:1px solid}
 /* activity status: ok = paid + confirmed (green), pending = chosen, to pay/confirm (yellow), choose = to choose (red) */
 .tag.ok{color:var(--green);border-color:rgba(127,209,164,.5);background:rgba(127,209,164,.1)}
@@ -174,7 +175,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v4.1";
+const APP_VERSION = "v4.2";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -332,6 +333,8 @@ function statusTag(a){
   const attr = a.placeholder ? `data-goto="${a.key}"` : `data-st="${a.key}|${a.id}"`;
   return `<span class="tag ${s}" ${attr} title="Tocca per cambiare">${STATUS[s].label}</span>`;
 }
+// a note that says it is confirmed (e.g. "Checkin anticipato confermato") is green, any other note stays yellow
+const noteHTML = n => n ? `<div class="note${/confermat|confirmed/i.test(n) && !/non confermat|da confermare/i.test(n) ? " ok" : ""}">${esc(n)}</div>` : "";
 const sumCost = list => list.reduce((s,a)=>s+(a.costNum||0),0);
 
 function renderHeader(){
@@ -370,11 +373,11 @@ function renderDays(){
     if(f) parts.push(`<div class="row"><div class="ico f">✈️</div><div class="rt">
       <div class="t">${f.from?`${esc(f.from)} → ${esc(f.to)} · ${esc(f.dep)}–${esc(f.arr)}${f.overnight?" (+1)":""}`:esc(f.raw)}</div>
       <div class="m">${esc(f.airline)}${f.code?` · <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span>`:""}</div>
-      ${f.note?`<div class="note">${esc(f.note)}</div>`:""}${linkBtn(d.flightLink)}</div></div>`);
+      ${f.note?`${noteHTML(f.note)}`:""}${linkBtn(d.flightLink)}</div></div>`);
     if(d.hotel) parts.push(`<div class="row"><div class="ico h">🛏️</div><div class="rt">
       <div class="t"><a href="${maps(d.hotel+" "+d.city)}" target="_blank" rel="noopener">${esc(d.hotel)}</a></div>
       <div class="m">${esc(d.platform)}${d.booking?` · <span class="code" data-copy="${esc(d.booking)}">${esc(d.booking)}</span>`:""}</div>
-      ${d.hotelNote?`<div class="note">${esc(d.hotelNote)}</div>`:""}${linkBtn(d.hotelLink)}</div></div>`);
+      ${d.hotelNote?`${noteHTML(d.hotelNote)}`:""}${linkBtn(d.hotelLink)}</div></div>`);
     d.slots.forEach(a => parts.push(actRowHTML(a)));
     const xl = extraLinkList(d.extraLinks);
     if(xl.length) parts.push(`<div class="row"><div class="ico">🔗</div><div class="rt">${xl.map(l=>`<div class="m"><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a></div>`).join("")}</div></div>`);
@@ -401,7 +404,7 @@ function renderHotels(){
       <div class="t"><a href="${maps(s.hotel+" "+s.city)}" target="_blank" rel="noopener">${esc(s.hotel)}</a></div>
       <div class="m">Check-in ${fmtD(s.from)} · Check-out ${fmtD(s.to)}</div>
       <div class="m">${esc(s.platform)}${s.booking?` · <span class="code" data-copy="${esc(s.booking)}">${esc(s.booking)}</span>`:""}</div>
-      ${s.notes.map(n=>`<div class="note">${esc(n)}</div>`).join("")}${linkBtn(s.link)}</div></div></div>`).join("")
+      ${s.notes.map(noteHTML).join("")}${linkBtn(s.link)}</div></div></div>`).join("")
     || `<div class="card m">Nessun hotel. Aggiungilo da ✏️ su un giorno.</div>`;
 }
 
