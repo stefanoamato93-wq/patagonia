@@ -170,7 +170,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v3.6";
+const APP_VERSION = "v3.7";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -201,7 +201,9 @@ function needDb(){ if(db) return true; toast("Attendi, mi collego…"); return f
 // ---------- model ----------
 let data = {trip:{days:{},ideas:{},links:{}}, todos:{}, booked:{}};
 let trip = null;
-const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","airline","flightCode","flight","flightNote","activity","meet","actDetail","cost","actStatus"];
+const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","hotelLink","airline","flightCode","flight","flightNote","flightLink","activity","meet","actDetail","cost","actStatus","actLink"];
+// optional link per hotel / flight / activity; only http(s) is shown
+const linkBtn = u => /^https?:\/\//i.test(u||"") ? `<div class="m">🔗 <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,"").split(/[/?#]/)[0])}</a></div>` : "";
 const STATUS = {
   ok:      {label:"pagata e confermata", short:"Confermate"},
   booked:  {label:"prenotata, da pagare", short:"Prenotate, da pagare"},
@@ -229,8 +231,8 @@ function buildTrip(raw){
     if(!d.hotel) continue;
     const last = stays[stays.length-1];
     const prev = new Date(d.date); prev.setDate(prev.getDate()-1);
-    if(last && last.hotel===d.hotel && last.booking===d.booking && +last.lastNight===+prev){ last.nights++; last.lastNight=d.date; if(d.hotelNote) last.notes.push(d.hotelNote); }
-    else stays.push({hotel:d.hotel, city:d.city, platform:d.platform, booking:d.booking, from:d.date, lastNight:d.date, nights:1, notes:d.hotelNote?[d.hotelNote]:[]});
+    if(last && last.hotel===d.hotel && last.booking===d.booking && +last.lastNight===+prev){ last.nights++; last.lastNight=d.date; if(d.hotelNote) last.notes.push(d.hotelNote); if(!last.link) last.link=d.hotelLink; }
+    else stays.push({hotel:d.hotel, city:d.city, platform:d.platform, booking:d.booking, from:d.date, lastNight:d.date, nights:1, notes:d.hotelNote?[d.hotelNote]:[], link:d.hotelLink});
   }
   stays.forEach(s=>{ s.to=new Date(s.lastNight); s.to.setDate(s.to.getDate()+1); });
   const flights = days.filter(d=>d.flight).map(d=>{
@@ -238,7 +240,7 @@ function buildTrip(raw){
     let overnight=false;
     if(m){ const t=x=>{const[a,b]=x.split(":");return +a*60+ +b}; overnight = t(m[4]) < t(m[3]); }
     return {date:d.date, key:d.key, airline:d.airline, code:d.flightCode, raw:d.flight,
-      from:m?.[1]?.toUpperCase(), to:m?.[2]?.toUpperCase(), dep:m?.[3], arr:m?.[4], overnight, note:d.flightNote};
+      from:m?.[1]?.toUpperCase(), to:m?.[2]?.toUpperCase(), dep:m?.[3], arr:m?.[4], overnight, note:d.flightNote, link:d.flightLink};
   });
   const ideas = Object.entries(t.ideas||{}).map(([id,v])=>({id, text:clean(v?.text), group:clean(v?.group)})).filter(x=>x.text);
   const links = Object.entries(t.links||{}).map(([id,v])=>({id, label:clean(v?.label), url:clean(v?.url)})).filter(x=>x.url);
@@ -268,7 +270,9 @@ function dayLinks(d){
   if(d.hotel) out.push({icon:"🛏️", label:d.hotel, url:maps(d.hotel+" "+d.city)});
   if(d.meet) out.push({icon:"📍", label:d.meet, url:maps(d.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+d.city)});
   if(/\bGYG\b/.test(d.activity||"")) out.push({icon:"🎟️", label:"GetYourGuide", url:gygUrl(d.activity)});
-  DAY_FIELDS.forEach(f => (String(d[f]||"").match(URL_RE)||[]).forEach(u => out.push({icon:"🔗", label:u.replace(/^https?:\/\//,""), url:u})));
+  const NAMES = {hotelLink:"Link hotel", flightLink:"Link volo", actLink:"Link attività"};
+  DAY_FIELDS.forEach(f => (String(d[f]||"").match(URL_RE)||[]).forEach(u => out.push({icon:"🔗",
+    label:(NAMES[f]?NAMES[f]+" · ":"") + u.replace(/^https?:\/\/(www\.)?/,""), url:u})));
   return out;
 }
 // A day "has an activity slot" if it has an activity, or we sleep somewhere that night (hotel),
@@ -316,16 +320,16 @@ function renderDays(){
     if(f) parts.push(`<div class="row"><div class="ico f">✈️</div><div class="rt">
       <div class="t">${f.from?`${esc(f.from)} → ${esc(f.to)} · ${esc(f.dep)}–${esc(f.arr)}${f.overnight?" (+1)":""}`:esc(f.raw)}</div>
       <div class="m">${esc(f.airline)}${f.code?` · <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span>`:""}</div>
-      ${f.note?`<div class="note">${esc(f.note)}</div>`:""}</div></div>`);
+      ${f.note?`<div class="note">${esc(f.note)}</div>`:""}${linkBtn(d.flightLink)}</div></div>`);
     if(d.hotel) parts.push(`<div class="row"><div class="ico h">🛏️</div><div class="rt">
       <div class="t"><a href="${maps(d.hotel+" "+d.city)}" target="_blank" rel="noopener">${esc(d.hotel)}</a></div>
       <div class="m">${esc(d.platform)}${d.booking?` · <span class="code" data-copy="${esc(d.booking)}">${esc(d.booking)}</span>`:""}</div>
-      ${d.hotelNote?`<div class="note">${esc(d.hotelNote)}</div>`:""}</div></div>`);
+      ${d.hotelNote?`<div class="note">${esc(d.hotelNote)}</div>`:""}${linkBtn(d.hotelLink)}</div></div>`);
     if(hasSlot(d)) parts.push(`<div class="row act ${statusOf(d)}"><div class="ico a">🥾</div><div class="rt">
       <div class="t">${d.activity?activityHTML(d.activity):`<span class="m">Attività da scegliere</span>`} ${statusTag(d)}</div>
       ${d.meet?`<div class="m">📍 <a href="${maps(d.meet.replace(/\s\d{1,2}:\d{2}$/,"")+" "+d.city)}" target="_blank" rel="noopener">${esc(d.meet)}</a></div>`:""}
       ${d.actDetail?`<div class="m">${esc(d.actDetail)}</div>`:""}
-      ${d.costNum!==null?`<div class="cost">€ ${esc(d.costRaw)} a persona</div>`:""}</div></div>`);
+      ${d.costNum!==null?`<div class="cost">€ ${esc(d.costRaw)} a persona</div>`:""}${linkBtn(d.actLink)}</div></div>`);
     return `<div class="card ${cls}" id="d-${d.key}"><div class="dhead">
       <div class="dcity">${esc(d.city||"—")}</div><div class="dnum">Giorno ${i+1} · ${fmtD(d.date)}<button class="edit" data-edit="${d.key}" aria-label="Modifica">✏️</button></div></div>${parts.join("")}</div>`;
   }).join("");
@@ -338,7 +342,7 @@ function renderFlights(){
     <div class="row"><div class="ico f">🛫</div><div class="rt"><div class="t">${esc(f.dep||"")} ${esc(AIRPORT[f.from]||f.from||"")}</div></div></div>
     <div class="row"><div class="ico f">🛬</div><div class="rt"><div class="t">${esc(f.arr||"")}${f.overnight?" (+1)":""} ${esc(AIRPORT[f.to]||f.to||"")}</div></div></div>
     <div class="row"><div class="ico">🎫</div><div class="rt"><div class="t">${esc(f.airline)}</div>
-      <div class="m">${f.code?`Codice <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span>`:""}${f.note?` · ${esc(f.note)}`:""}</div></div></div>
+      <div class="m">${f.code?`Codice <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span>`:""}${f.note?` · ${esc(f.note)}`:""}</div>${linkBtn(f.link)}</div></div>
   </div>`).join("") || `<div class="card m">Nessun volo. Aggiungilo da ✏️ su un giorno.</div>`;
 }
 
@@ -349,7 +353,7 @@ function renderHotels(){
       <div class="t"><a href="${maps(s.hotel+" "+s.city)}" target="_blank" rel="noopener">${esc(s.hotel)}</a></div>
       <div class="m">Check-in ${fmtD(s.from)} · Check-out ${fmtD(s.to)}</div>
       <div class="m">${esc(s.platform)}${s.booking?` · <span class="code" data-copy="${esc(s.booking)}">${esc(s.booking)}</span>`:""}</div>
-      ${s.notes.map(n=>`<div class="note">${esc(n)}</div>`).join("")}</div></div></div>`).join("")
+      ${s.notes.map(n=>`<div class="note">${esc(n)}</div>`).join("")}${linkBtn(s.link)}</div></div></div>`).join("")
     || `<div class="card m">Nessun hotel. Aggiungilo da ✏️ su un giorno.</div>`;
 }
 
@@ -407,9 +411,9 @@ function renderAll(){
 // ---------- day editor ----------
 const SECTIONS = [
   ["Giorno", [["date","Data","date"],["city","Dove dormiamo (città)"]]],
-  ["Hotel", [["hotel","Hotel"],["platform","Piattaforma","",true],["booking","N. prenotazione","",true],["hotelNote","Note hotel","area"]]],
-  ["Volo", [["airline","Compagnia"],["flightCode","Codice prenotazione","",true],["flight","Tratta e orari (es. FCO-EZE 18:15-4:40)"],["flightNote","Note volo"]]],
-  ["Attività", [["actStatus","Stato","status"],["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione"],["cost","Costo € a persona","",true]]],
+  ["Hotel", [["hotel","Hotel"],["platform","Piattaforma","",true],["booking","N. prenotazione","",true],["hotelNote","Note hotel","area"],["hotelLink","Link hotel (https://…)","url"]]],
+  ["Volo", [["airline","Compagnia"],["flightCode","Codice prenotazione","",true],["flight","Tratta e orari (es. FCO-EZE 18:15-4:40)"],["flightNote","Note volo"],["flightLink","Link volo (https://…)","url"]]],
+  ["Attività", [["actStatus","Stato","status"],["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione"],["cost","Costo € a persona","",true],["actLink","Link attività (https://…)","url"]]],
 ];
 let editKey = null, editSnap = "";
 function formValues(){
@@ -426,7 +430,7 @@ function openEditor(key){
       ? `<select data-f="${f}">${["ok","booked","pending","choose"].map(s=>`<option value="${s}" ${s===curSt?"selected":""}>${isGreen(s)?"🟢":s==="pending"?"🟡":"🔴"} ${STATUS[s].label}</option>`).join("")}</select>`
       : type==="area"
       ? `<textarea data-f="${f}">${val(f)}</textarea>`
-      : `<input data-f="${f}" type="${type==="date"?"date":"text"}" value="${val(f)}">`}</div>`;
+      : `<input data-f="${f}" type="${type==="date"?"date":type==="url"?"url":"text"}" ${type==="url"?'inputmode="url" autocapitalize="off"':""} value="${val(f)}">`}</div>`;
   const sec = ([title, fields]) => {
     let h = `<div class="fsec">${title}</div>`, i = 0;
     while(i < fields.length){

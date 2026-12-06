@@ -10,8 +10,8 @@ Since v2 the site does NOT read the Google Sheet any more. All data lives in **F
 `groceries-d6616`, node `taskApp/patagonia` (open, no sign-in, same rules as the Tasks app;
 a top-level `patagonia` node is denied by the rules). Everything is edited from the site.
 
-- `trip/days/{yyyy-mm-dd}` = `{city, hotel, platform, booking, hotelNote, airline, flightCode,
-  flight, flightNote, activity, meet, actDetail, cost}` (all strings).
+- `trip/days/{yyyy-mm-dd}` = `{city, hotel, platform, booking, hotelNote, hotelLink, airline, flightCode,
+  flight, flightNote, flightLink, activity, meet, actDetail, cost, actStatus, actLink}` (all strings; links optional, http/https only).
   - `flight` format: `FCO-EZE 18:15-4:40` (arrival earlier than departure = +1 day).
   - `cost` = EUR per person; the first number is summed (e.g. "100 senza giro / 500 con" counts 100).
   - `actStatus` = activity status (v3): `ok` = paid and confirmed (green), `booked` = booked, not paid yet
@@ -64,6 +64,8 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v3.7 (6 Dec 2026): optional link per hotel, flight and activity (`hotelLink`, `flightLink`, `actLink`), set in the day editor,
+  shown as "🔗 site" on day cards, Voli and Hotel, and in the editor's Link section.
 - v3.6 (6 Dec 2026): new status "prenotata, da pagare" (green, dashed tag).
 - v3.5 (6 Dec 2026): day editor shows a "Link" section at the top (hotel map, meeting point map, GetYourGuide, any URL typed in a field);
   URLs typed in the activity text are clickable on the day card too.
