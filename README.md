@@ -77,6 +77,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v5.7 (8 Dec 2026): meals renamed 'Vita' (daily living costs). Each day's Vita amount is editable in its row and saved in trip/lifeCost/<dayKey>; empty or equal to the base (mealsPerDay, 'Vita: EUR a persona al giorno (base)') removes the override. '(stima)' shows only while the day uses the base.
 - v5.6 (8 Dec 2026): each activity and each day's meals in the Info recap has an 'escludi' tag. Tapping it saves trip/costExcl/<dayKey>_<actId> (or <dayKey>_meal) = true, greys and strikes the row and leaves it out of the day total, Pagato and Da pagare. Tap 'esclusa' to include it again.
 - v5.5 (8 Dec 2026): the recap top card shows two hero numbers side by side, Pagato and Da pagare (per person, with 'in due' below), then the total in small text.
 - v5.4 (8 Dec 2026): Info 'Recap costi a persona' replaces the cost list and meal card: totals on top (total, in two, Pagato, Da pagare, meal EUR/day input), then one card per day with each activity, its cost and a pagato / non pagato tag (tap toggles status ok <-> booked), plus meals (estimate, always non pagato) and the day total.

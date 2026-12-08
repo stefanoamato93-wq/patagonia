@@ -111,6 +111,7 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:16px 4px 8px}
 .big{font-size:26px;font-weight:700;color:var(--ice)}
 .heroes{display:flex;gap:10px}
+.lifeIn{width:70px;font-size:16px;padding:2px 4px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;text-align:right}
 .tag.excl{color:var(--muted);border-color:var(--line);background:transparent}
 .exrow .tx,.exrow .cost{opacity:.45;text-decoration:line-through}
 .hero{flex:1;text-align:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px}
@@ -204,7 +205,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v5.6";
+const APP_VERSION = "v5.7";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -530,10 +531,12 @@ function renderInfo(){
       if(!ex){ dayTot += c; if(isPaid) paid += c; else unpaid += c; }
       return `<div class="todo${ex?" exrow":""}"><div class="tx">${esc(actTitle(a))}</div><div class="cost">${a.costNum!==null?"€ "+esc(a.costRaw):"-"}</div><span class="tag ${isPaid?"ok":"pending"}" data-pay="${d.key}|${a.id}" title="Tocca per cambiare">${isPaid?"pagato":"non pagato"}</span>${exBtn(k, ex)}</div>`;
     }).join("");
+    // v5.7 "Vita" (daily living costs): default mealsPerDay, per-day override in trip/lifeCost/<dayKey>
     const mk = `${d.key}_meal`, mex = !!excl[mk];
-    if(!mex){ unpaid += mealDay; dayTot += mealDay; }
+    const ov = ((data.trip||{}).lifeCost||{})[d.key], life = ov!=null ? Number(ov) : mealDay;
+    if(!mex){ unpaid += life; dayTot += life; }
     return `<div class="card"><div class="dhead"><b>${fmtD(d.date)} · ${esc(d.city||"")}</b><span class="cost">${eur(dayTot)}</span></div>${rows}
-      <div class="todo${mex?" exrow":""}"><div class="tx m">Pasti (stima)</div><div class="cost">${eur(mealDay)}</div><span class="tag pending" style="cursor:default">non pagato</span>${exBtn(mk, mex)}</div></div>`;
+      <div class="todo${mex?" exrow":""}"><div class="tx m">Vita${ov!=null?"":" (stima)"}</div><div class="cost">€ <input class="lifeIn" data-life="${d.key}" type="number" inputmode="decimal" min="0" step="5" value="${life}"></div><span class="tag pending" style="cursor:default">non pagato</span>${exBtn(mk, mex)}</div></div>`;
   }).join("");
   const tot = paid + unpaid;
   const byG = {};
@@ -546,7 +549,7 @@ function renderInfo(){
         <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(unpaid)}</div><div class="m">${eur(unpaid*2)} in due</div></div>
       </div>
       <div class="m" style="text-align:center;margin:8px 0 4px">Totale ${eur(tot)} a persona · ${eur(tot*2)} in due</div>
-      <div class="add"><label class="m" for="mealIn" style="flex:1">Pasti: € a persona al giorno</label><input id="mealIn" type="number" inputmode="decimal" min="0" step="5" value="${mealDay}" style="max-width:110px"></div></div>
+      <div class="add"><label class="m" for="mealIn" style="flex:1">Vita: € a persona al giorno (base)</label><input id="mealIn" type="number" inputmode="decimal" min="0" step="5" value="${mealDay}" style="max-width:110px"></div></div>
     ${dayCards}
     <h2>Idee non ancora prenotate</h2>
     <div class="card">${groups.map(g=>`<div class="grp" style="margin-top:6px">${esc(g)}</div>${byG[g].map(x=>`<div class="todo"><div class="tx">${esc(x.text)}</div><button class="btn ghost" data-idea="${x.id}">+ Da fare</button><button class="del" data-idel="${x.id}" aria-label="Elimina">×</button></div>`).join("")}`).join("")}
@@ -857,6 +860,13 @@ document.addEventListener("click", e=>{
   if(e.target.closest("#todoAdd")){ addTodo($("#todoIn").value); $("#todoIn").value=""; }
 });
 document.addEventListener("change", e=>{
+  if(e.target.dataset.life){
+    if(!needDb()){ renderInfo(); return; }
+    const raw = e.target.value.trim(), base = Number((data.trip||{}).mealsPerDay ?? 75);
+    const v = raw==="" ? null : Math.max(0, Number(raw)||0);
+    // empty or equal to the base amount = back to the base
+    set(ref(db,`${ROOT}/trip/lifeCost/${e.target.dataset.life}`), (v===null || v===base) ? null : v).then(()=>toast("Importo salvato")); return;
+  }
   if(e.target.id==="mealIn"){
     const v = Math.max(0, Number(e.target.value)||0);
     if(!needDb()){ renderInfo(); return; }
