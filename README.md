@@ -57,7 +57,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Colore = grouped red, yellow, green; Giorno = one list in date order with a colour dot. The choice is kept per device
   (`localStorage` `patagonia_sort`). Tapping an activity's text opens that day's editor on top of Da fare; saving or closing it
   (backdrop tap included) leaves you in Da fare at the same position (the status tag still cycles the colour).
-- **Info**: activity costs per person, meal estimate (EUR per person per day, default 75, editable, stored in `trip/mealsPerDay`; total = value x number of days, per person and for two), ideas (add / delete / "+ Da fare"), useful links (add / delete), backup download.
+- **Info**: per-day cost recap with pagato/non pagato flags and live totals (see v5.4), meal estimate (EUR per person per day, default 75, editable, stored in `trip/mealsPerDay`; total = value x number of days, per person and for two), ideas (add / delete / "+ Da fare"), useful links (add / delete), backup download.
 - Header: countdown / day X of N / total activity cost per person / count of green, yellow, red activities.
 
 ## Loading
@@ -77,6 +77,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v5.4 (8 Dec 2026): Info 'Recap costi a persona' replaces the cost list and meal card: totals on top (total, in two, Pagato, Da pagare, meal EUR/day input), then one card per day with each activity, its cost and a pagato / non pagato tag (tap toggles status ok <-> booked), plus meals (estimate, always non pagato) and the day total.
 - v5.3 (8 Dec 2026): Info gets a 'Stima pasti' card: EUR per person per day (default 75, editable) x trip days, per person and for two.
 - v5.2 (6 Dec 2026): the hotel name (day cards, Hotel tab, editor Link section) opens the saved `hotelLink`
   (`hotelUrl()`); only without a link it falls back to a Google Maps search. No separate hotel link row any more.
