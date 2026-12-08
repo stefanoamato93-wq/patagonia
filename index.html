@@ -199,7 +199,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v5.2";
+const APP_VERSION = "v5.3";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -512,6 +512,8 @@ function renderTodo(){
 
 function renderInfo(){
   const tot = sumCost(trip.allActs);
+  const mealDay = Number((data.trip||{}).mealsPerDay ?? 75);   // meal estimate per person per day, default 75
+  const nDays = trip.days.length, mealTot = Math.round(mealDay*nDays);
   const costRows = trip.allActs.filter(a=>a.costNum!==null).map(a=>`<div class="todo"><div class="tx">${esc(actTitle(a))}<div class="grp">${fmtD(a.date)}</div></div><div class="cost">€ ${esc(a.costRaw)}</div></div>`).join("");
   const byG = {};
   trip.ideas.forEach(i=>(byG[i.group||"Altro"] ||= []).push(i));
@@ -519,6 +521,9 @@ function renderInfo(){
   $("#v-info").innerHTML = `
     <h2>Costi attività a persona</h2>
     <div class="card"><div class="big">€ ${tot}</div><div class="m">a persona · € ${tot*2} in due (prezzo minimo dove ci sono opzioni)</div>${costRows}</div>
+    <h2>Stima pasti</h2>
+    <div class="card"><div class="big">€ ${mealTot}</div><div class="m">a persona · € ${mealTot*2} in due (${nDays} giorni)</div>
+      <div class="add"><label class="m" for="mealIn" style="flex:1">€ a persona al giorno</label><input id="mealIn" type="number" inputmode="decimal" min="0" step="5" value="${mealDay}" style="max-width:110px"></div></div>
     <h2>Idee non ancora prenotate</h2>
     <div class="card">${groups.map(g=>`<div class="grp" style="margin-top:6px">${esc(g)}</div>${byG[g].map(x=>`<div class="todo"><div class="tx">${esc(x.text)}</div><button class="btn ghost" data-idea="${x.id}">+ Da fare</button><button class="del" data-idel="${x.id}" aria-label="Elimina">×</button></div>`).join("")}`).join("")}
       <div class="add"><input id="ideaIn" placeholder="Nuova idea…" style="flex-basis:100%"><input id="ideaG" placeholder="Zona (es. USHUAIA)" list="ideaGroups"><button class="btn" id="ideaAdd">+</button></div>
@@ -819,6 +824,11 @@ document.addEventListener("click", e=>{
   if(e.target.closest("#todoAdd")){ addTodo($("#todoIn").value); $("#todoIn").value=""; }
 });
 document.addEventListener("change", e=>{
+  if(e.target.id==="mealIn"){
+    const v = Math.max(0, Number(e.target.value)||0);
+    if(!needDb()){ renderInfo(); return; }
+    set(ref(db,`${ROOT}/trip/mealsPerDay`), v).then(()=>toast("Stima pasti salvata")); return;
+  }
   if(!e.target.dataset.todo) return;
   if(!needDb()){ renderTodo(); return; }
   update(ref(db,`${ROOT}/todos/${e.target.dataset.todo}`),{done:e.target.checked});
