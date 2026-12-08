@@ -77,6 +77,7 @@ Info -> Backup downloads the full current data as `patagonia_YYYY-MM-DD_HHMM.jso
   Bump it on every change, so Stefano can see the push landed.
 
 ## Changelog
+- v5.5 (8 Dec 2026): the recap top card shows two hero numbers side by side, Pagato and Da pagare (per person, with 'in due' below), then the total in small text.
 - v5.4 (8 Dec 2026): Info 'Recap costi a persona' replaces the cost list and meal card: totals on top (total, in two, Pagato, Da pagare, meal EUR/day input), then one card per day with each activity, its cost and a pagato / non pagato tag (tap toggles status ok <-> booked), plus meals (estimate, always non pagato) and the day total.
 - v5.3 (8 Dec 2026): Info gets a 'Stima pasti' card: EUR per person per day (default 75, editable) x trip days, per person and for two.
 - v5.2 (6 Dec 2026): the hotel name (day cards, Hotel tab, editor Link section) opens the saved `hotelLink`

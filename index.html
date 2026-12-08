@@ -110,6 +110,9 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 .cost{color:var(--green);font-size:13px;white-space:nowrap}
 h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:16px 4px 8px}
 .big{font-size:26px;font-weight:700;color:var(--ice)}
+.heroes{display:flex;gap:10px}
+.hero{flex:1;text-align:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px}
+.hero .big{font-size:30px;margin:2px 0}
 nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,27,38,.96);backdrop-filter:blur(8px);
   border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav button{background:none;border:0;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 6px;min-width:58px}
@@ -199,7 +202,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v5.4";
+const APP_VERSION = "v5.5";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -532,9 +535,11 @@ function renderInfo(){
   const groups = Object.keys(byG);
   $("#v-info").innerHTML = `
     <h2>Recap costi a persona</h2>
-    <div class="card"><div class="big">${eur(tot)}</div><div class="m">totale a persona · ${eur(tot*2)} in due</div>
-      <div class="todo"><div class="tx">Pagato</div><div class="cost">${eur(paid)}</div></div>
-      <div class="todo"><div class="tx">Da pagare</div><div class="cost" style="color:var(--amber)">${eur(unpaid)}</div></div>
+    <div class="card"><div class="heroes">
+        <div class="hero"><div class="m">Pagato</div><div class="big">${eur(paid)}</div><div class="m">${eur(paid*2)} in due</div></div>
+        <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(unpaid)}</div><div class="m">${eur(unpaid*2)} in due</div></div>
+      </div>
+      <div class="m" style="text-align:center;margin:8px 0 4px">Totale ${eur(tot)} a persona · ${eur(tot*2)} in due</div>
       <div class="add"><label class="m" for="mealIn" style="flex:1">Pasti: € a persona al giorno</label><input id="mealIn" type="number" inputmode="decimal" min="0" step="5" value="${mealDay}" style="max-width:110px"></div></div>
     ${dayCards}
     <h2>Idee non ancora prenotate</h2>
