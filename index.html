@@ -111,6 +111,8 @@ main{padding:12px 12px 0;max-width:720px;margin:0 auto}
 h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:16px 4px 8px}
 .big{font-size:26px;font-weight:700;color:var(--ice)}
 .heroes{display:flex;gap:10px}
+.tag.excl{color:var(--muted);border-color:var(--line);background:transparent}
+.exrow .tx,.exrow .cost{opacity:.45;text-decoration:line-through}
 .hero{flex:1;text-align:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px}
 .hero .big{font-size:30px;margin:2px 0}
 nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,27,38,.96);backdrop-filter:blur(8px);
@@ -202,7 +204,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v5.5";
+const APP_VERSION = "v5.6";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -517,17 +519,21 @@ function renderInfo(){
   // v5.4 recap per day: activities (paid = status "ok") + meals estimate; totals per person on top
   const mealDay = Number((data.trip||{}).mealsPerDay ?? 75);   // meal estimate per person per day, default 75
   const eur = n => "€ " + Math.round(n).toLocaleString("it-IT");
+  // v5.6: trip/costExcl/{<dayKey>_<actId> | <dayKey>_meal}: true = left out of every total
+  const excl = (data.trip||{}).costExcl || {};
+  const exBtn = (k, on) => `<span class="tag ${on?"choose":"excl"}" data-excl="${k}" title="Escludi dal conteggio">${on?"esclusa":"escludi"}</span>`;
   let paid = 0, unpaid = 0;
   const dayCards = trip.days.map(d=>{
+    let dayTot = 0;
     const rows = d.acts.map(a=>{
-      const isPaid = statusOf(a)==="ok", c = a.costNum||0;
-      if(isPaid) paid += c; else unpaid += c;
-      return `<div class="todo"><div class="tx">${esc(actTitle(a))}</div><div class="cost">${a.costNum!==null?"€ "+esc(a.costRaw):"-"}</div><span class="tag ${isPaid?"ok":"pending"}" data-pay="${d.key}|${a.id}" title="Tocca per cambiare">${isPaid?"pagato":"non pagato"}</span></div>`;
+      const isPaid = statusOf(a)==="ok", c = a.costNum||0, k = `${d.key}_${a.id}`, ex = !!excl[k];
+      if(!ex){ dayTot += c; if(isPaid) paid += c; else unpaid += c; }
+      return `<div class="todo${ex?" exrow":""}"><div class="tx">${esc(actTitle(a))}</div><div class="cost">${a.costNum!==null?"€ "+esc(a.costRaw):"-"}</div><span class="tag ${isPaid?"ok":"pending"}" data-pay="${d.key}|${a.id}" title="Tocca per cambiare">${isPaid?"pagato":"non pagato"}</span>${exBtn(k, ex)}</div>`;
     }).join("");
-    unpaid += mealDay;
-    const dayTot = sumCost(d.acts) + mealDay;
+    const mk = `${d.key}_meal`, mex = !!excl[mk];
+    if(!mex){ unpaid += mealDay; dayTot += mealDay; }
     return `<div class="card"><div class="dhead"><b>${fmtD(d.date)} · ${esc(d.city||"")}</b><span class="cost">${eur(dayTot)}</span></div>${rows}
-      <div class="todo"><div class="tx m">Pasti (stima)</div><div class="cost">${eur(mealDay)}</div><span class="tag pending" style="cursor:default">non pagato</span></div></div>`;
+      <div class="todo${mex?" exrow":""}"><div class="tx m">Pasti (stima)</div><div class="cost">${eur(mealDay)}</div><span class="tag pending" style="cursor:default">non pagato</span>${exBtn(mk, mex)}</div></div>`;
   }).join("");
   const tot = paid + unpaid;
   const byG = {};
@@ -800,6 +806,13 @@ document.addEventListener("click", e=>{
     a.href = URL.createObjectURL(blob);
     a.download = `patagonia_${keyD(n)}_${String(n.getHours()).padStart(2,"0")}${String(n.getMinutes()).padStart(2,"0")}.json`;
     a.click(); return;
+  }
+  const exb = e.target.closest("[data-excl]");
+  if(exb){
+    if(!needDb()) return;
+    const k = exb.dataset.excl, on = !((data.trip||{}).costExcl||{})[k];
+    set(ref(db,`${ROOT}/trip/costExcl/${k}`), on ? true : null).then(()=>toast(on ? "Esclusa dal conteggio" : "Inclusa nel conteggio"));
+    return;
   }
   if(!e.target.closest("[data-st],[data-pay],[data-del],[data-idea],[data-idel],[data-ldel],#ideaAdd,#linkAdd,#todoAdd")) return;
   if(!needDb()) return;
