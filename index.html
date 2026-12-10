@@ -113,16 +113,27 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted
 .heroes{display:flex;gap:10px}
 .lifeIn{width:70px;font-size:16px;padding:2px 4px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;text-align:right}
 .citem{padding:9px 4px;border-bottom:1px solid var(--line)}.citem:last-child{border-bottom:0}
-.crow{display:flex;align-items:center;gap:6px}.crow .tx{flex:1;min-width:0}
-.cline{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--muted)}
-.cline .pp{display:flex;align-items:center;gap:4px}
-.amtIn{width:86px;font-size:16px;padding:3px 6px;background:transparent;color:var(--green);border:1px solid var(--line);border-radius:6px;text-align:right}
-.curSel{font-size:16px;padding:2px 4px;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:6px}
+.crow{display:flex;align-items:baseline;gap:8px}.crow .tx{flex:1;min-width:0}
+.cval{color:var(--green);font-size:14px;font-weight:600;white-space:nowrap}
+.cline{display:flex;align-items:center;gap:6px;margin-top:6px}
+.cin{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+.ctags{display:flex;align-items:center;gap:4px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.ctags .tag{margin-left:0}
+.cur1{font-size:14px;color:var(--muted);width:40px;text-align:center}
+.cpart{display:flex;align-items:center;gap:4px;margin-top:6px;font-size:12px;color:var(--muted)}
+.amtIn{width:84px;height:30px;box-sizing:border-box;font-size:16px;padding:3px 6px;background:transparent;color:var(--green);border:1px solid var(--line);border-radius:6px;text-align:right}
+.curSel{height:30px;box-sizing:border-box;max-width:76px;font-size:16px;padding:2px 2px;background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:6px}
 .exrow .amtIn,.exrow .paidIn{opacity:.45}
 .ctab{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
 .ctab th{font-size:11px;color:var(--muted);font-weight:500;text-align:right;padding:3px 4px}
 .ctab td{text-align:right;padding:4px;border-top:1px solid var(--line)}.ctab td:first-child,.ctab th:first-child{text-align:left}
 .ctab tr.sum td{font-weight:600}
+@media (max-width:480px){
+  .heroes{gap:6px}.hero{padding:8px 2px}.hero .big{font-size:21px}.hero .m{font-size:11px}
+  .ctab{font-size:12px}.ctab th,.ctab td{padding:4px 2px}
+  .ctags .tag{font-size:10.5px;padding:2px 6px}
+  .amtIn{width:74px}
+}
 .paidln{font-size:12px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .paidIn{width:58px;font-size:16px;line-height:1;padding:1px 4px;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:6px;text-align:right}
 .tag.debt{color:#c9b6ff;border-color:#8b74d9;background:rgba(139,116,217,.15)}
@@ -220,7 +231,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.3";
+const APP_VERSION = "v6.4";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -575,13 +586,12 @@ function costItem(o){
   const ex = !!(((data.trip||{}).costExcl||{})[o.exKey]);
   const tag = full ? "pagato" : partE>0 ? "in parte" : "non pagato";
   const curSel = `<select class="curSel" data-ccur="${o.target}">${Object.keys(CUR).map(c=>`<option value="${c==="EUR"?"":c}" ${c===cur?"selected":""}>${CUR[c].sym}</option>`).join("")}</select>`;
+  // v6.4 layout: line 1 title + € value; line 2 amount, currency, tags; line 3 (unpaid only) già pagati
   const html = `<div class="citem${ex?" exrow":""}">
-    <div class="crow"><div class="tx">${o.title}${o.sub?`<div class="grp">${o.sub}</div>`:""}</div>
-      <span class="tag ${full?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>
-      ${full ? "" : debtBtn(o.exKey, inDebts(o.exKey))}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></div>
-    <div class="cline"><input class="amtIn" data-camt="${o.target}" type="text" inputmode="decimal" value="${esc(o.amt||"")}" placeholder="costo">${curSel}
-      ${cur!=="EUR" && n!=null ? `<span>\u2248 \u20ac ${fmtN(eurN)}</span>` : ""}
-      ${!o.paid && n>0 ? `<span class="pp">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</span>` : ""}</div></div>`;
+    <div class="crow"><div class="tx">${o.title}${o.sub?`<div class="grp">${o.sub}</div>`:""}</div><div class="cval">${n!=null?"\u20ac "+fmtN(eurN):""}</div></div>
+    <div class="cline"><span class="cin"><input class="amtIn" data-camt="${o.target}" type="text" inputmode="decimal" value="${esc(o.amt||"")}" placeholder="costo">${curSel}</span>
+      <span class="ctags"><span class="tag ${full?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>${full ? "" : debtBtn(o.exKey, inDebts(o.exKey))}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></span></div>
+    ${!full && n>0 ? `<div class="cpart">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</div>` : ""}</div>`;
   const tot = ex ? 0 : eurN, pd = ex ? 0 : Math.min(partE, eurN);
   return {html, tot, paid: pd, debt: !full && inDebts(o.exKey) ? tot - pd : 0};
 }
@@ -611,7 +621,10 @@ function renderInfo(){
     const ov = ((data.trip||{}).lifeCost||{})[d.key], life = ov!=null ? Number(ov) : mealDay;
     if(!mex){ cat.vita.t += life; dayTot += life; if(inDebts(mk)) cat.vita.d += life; }
     return `<div class="card"><div class="dhead"><b>${fmtD(d.date)} \u00b7 ${esc(d.city||"")}</b><span class="cost">${eur(dayTot)}</span></div>${rows}
-      <div class="todo${mex?" exrow":""}"><div class="tx m">Vita${ov!=null?"":" (stima)"}</div><div class="cost">\u20ac <input class="lifeIn" data-life="${d.key}" type="number" inputmode="decimal" min="0" step="5" value="${life}"></div><span class="tag pending" style="cursor:default">non pagato</span>${debtBtn(mk, inDebts(mk))}<span class="tag ${mex?"choose":"excl"}" data-excl="${mk}">${mex?"esclusa":"escludi"}</span></div></div>`;
+      <div class="citem${mex?" exrow":""}">
+        <div class="crow"><div class="tx m">Vita${ov!=null?"":" (stima)"}</div><div class="cval">\u20ac ${fmtN(life)}</div></div>
+        <div class="cline"><span class="cin"><input class="amtIn" data-life="${d.key}" type="number" inputmode="decimal" min="0" step="5" value="${life}"><span class="cur1">\u20ac</span></span>
+          <span class="ctags"><span class="tag pending" style="cursor:default">non pagato</span>${debtBtn(mk, inDebts(mk))}<span class="tag ${mex?"choose":"excl"}" data-excl="${mk}">${mex?"esclusa":"escludi"}</span></span></div></div></div>`;
   }).join("");
   const T = Object.values(cat).reduce((a,c)=>({t:a.t+c.t, p:a.p+c.p, d:a.d+c.d}), {t:0,p:0,d:0});
   const due = c => c.t - c.p - c.d;
