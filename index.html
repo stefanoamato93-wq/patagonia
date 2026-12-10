@@ -220,7 +220,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.1";
+const APP_VERSION = "v6.2";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -569,19 +569,21 @@ function costItem(o){
   // o: {target, title, sub, amt, cur, paid, part, exKey}; returns {html, tot, paid} in € a persona
   const cur = CUR[o.cur] ? o.cur : "EUR", sym = CUR[cur].sym;
   const n = parseCost(o.amt), eurN = toEur(n, cur) || 0;
-  const partO = Math.min(parseCost(o.part) || 0, n || 0), partE = o.paid ? eurN : (toEur(partO, cur) || 0);
+  const partO = Math.min(parseCost(o.part) || 0, n || 0);
+  const full = o.paid || (n>0 && partO>=n);   // v6.2: a part equal to the cost = paid
+  const partE = full ? eurN : (toEur(partO, cur) || 0);
   const ex = !!(((data.trip||{}).costExcl||{})[o.exKey]);
-  const tag = o.paid ? "pagato" : partE>0 ? "in parte" : "non pagato";
+  const tag = full ? "pagato" : partE>0 ? "in parte" : "non pagato";
   const curSel = `<select class="curSel" data-ccur="${o.target}">${Object.keys(CUR).map(c=>`<option value="${c==="EUR"?"":c}" ${c===cur?"selected":""}>${CUR[c].sym}</option>`).join("")}</select>`;
   const html = `<div class="citem${ex?" exrow":""}">
     <div class="crow"><div class="tx">${o.title}${o.sub?`<div class="grp">${o.sub}</div>`:""}</div>
-      <span class="tag ${o.paid?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>
-      ${o.paid ? "" : debtBtn(o.exKey, inDebts(o.exKey))}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></div>
+      <span class="tag ${full?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>
+      ${full ? "" : debtBtn(o.exKey, inDebts(o.exKey))}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></div>
     <div class="cline"><input class="amtIn" data-camt="${o.target}" type="text" inputmode="decimal" value="${esc(o.amt||"")}" placeholder="costo">${curSel}
       ${cur!=="EUR" && n!=null ? `<span>\u2248 \u20ac ${fmtN(eurN)}</span>` : ""}
       ${!o.paid && n>0 ? `<span class="pp">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</span>` : ""}</div></div>`;
   const tot = ex ? 0 : eurN, pd = ex ? 0 : Math.min(partE, eurN);
-  return {html, tot, paid: pd, debt: !o.paid && inDebts(o.exKey) ? tot - pd : 0};
+  return {html, tot, paid: pd, debt: !full && inDebts(o.exKey) ? tot - pd : 0};
 }
 function renderInfo(){
   const mealDay = Number((data.trip||{}).mealsPerDay ?? 75);
