@@ -125,6 +125,7 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted
 .ctab tr.sum td{font-weight:600}
 .paidln{font-size:12px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .paidIn{width:58px;font-size:16px;line-height:1;padding:1px 4px;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:6px;text-align:right}
+.tag.debt{color:#c9b6ff;border-color:#8b74d9;background:rgba(139,116,217,.15)}
 .tag.excl{color:var(--muted);border-color:var(--line);background:transparent}
 .exrow .tx,.exrow .cost{opacity:.45;text-decoration:line-through}
 .hero{flex:1;text-align:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px}
@@ -219,7 +220,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.0";
+const APP_VERSION = "v6.1";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -561,6 +562,8 @@ function renderTodo(){
 // activities (trip/days/<k>/acts/<id>: cost, cur, paidPart, actStatus ok = paid),
 // flights and hotels (trip/costs/<f_dayKey | h_firstNightKey>: amt, cur, part, paid),
 // Vita per day (trip/lifeCost/<k>, base trip/mealsPerDay). trip/costExcl/<key>: left out of totals.
+const inDebts = k => !!(((data.trip||{}).debts||{})[k]);
+const debtBtn = (k, on) => `<span class="tag ${on?"debt":"excl"}" data-debt="${k}" title="Gi\u00e0 contabilizzato come uscita in Debts">${on?"in Debts":"Debts"}</span>`;
 const costsOf = id => ((data.trip||{}).costs||{})[id] || {};
 function costItem(o){
   // o: {target, title, sub, amt, cur, paid, part, exKey}; returns {html, tot, paid} in € a persona
@@ -573,18 +576,19 @@ function costItem(o){
   const html = `<div class="citem${ex?" exrow":""}">
     <div class="crow"><div class="tx">${o.title}${o.sub?`<div class="grp">${o.sub}</div>`:""}</div>
       <span class="tag ${o.paid?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>
-      <span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></div>
+      ${o.paid ? "" : debtBtn(o.exKey, inDebts(o.exKey))}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></div>
     <div class="cline"><input class="amtIn" data-camt="${o.target}" type="text" inputmode="decimal" value="${esc(o.amt||"")}" placeholder="costo">${curSel}
       ${cur!=="EUR" && n!=null ? `<span>\u2248 \u20ac ${fmtN(eurN)}</span>` : ""}
       ${!o.paid && n>0 ? `<span class="pp">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</span>` : ""}</div></div>`;
-  return {html, tot: ex ? 0 : eurN, paid: ex ? 0 : Math.min(partE, eurN)};
+  const tot = ex ? 0 : eurN, pd = ex ? 0 : Math.min(partE, eurN);
+  return {html, tot, paid: pd, debt: !o.paid && inDebts(o.exKey) ? tot - pd : 0};
 }
 function renderInfo(){
   const mealDay = Number((data.trip||{}).mealsPerDay ?? 75);
   const eur = n => "\u20ac " + Math.round(n).toLocaleString("it-IT");
   const excl = (data.trip||{}).costExcl || {};
-  const cat = {voli:{l:"Voli",t:0,p:0}, hotel:{l:"Hotel",t:0,p:0}, att:{l:"Attivit\u00e0",t:0,p:0}, vita:{l:"Vita",t:0,p:0}};
-  const add = (k, r) => { cat[k].t += r.tot; cat[k].p += r.paid; return r.html; };
+  const cat = {voli:{l:"Voli",t:0,p:0,d:0}, hotel:{l:"Hotel",t:0,p:0,d:0}, att:{l:"Attivit\u00e0",t:0,p:0,d:0}, vita:{l:"Vita",t:0,p:0,d:0}};
+  const add = (k, r) => { cat[k].t += r.tot; cat[k].p += r.paid; cat[k].d += r.debt; return r.html; };
   const flightsHTML = trip.flights.map(f=>{
     const c = costsOf(`f_${f.key}`);
     return add("voli", costItem({target:`c|f_${f.key}`, exKey:`f_${f.key}`, title:`${esc(f.from||"")}\u2013${esc(f.to||"")} \u00b7 ${fmtD(f.date)}`,
@@ -603,21 +607,22 @@ function renderInfo(){
     }).join("");
     const mk = `${d.key}_meal`, mex = !!excl[mk];
     const ov = ((data.trip||{}).lifeCost||{})[d.key], life = ov!=null ? Number(ov) : mealDay;
-    if(!mex){ cat.vita.t += life; dayTot += life; }
+    if(!mex){ cat.vita.t += life; dayTot += life; if(inDebts(mk)) cat.vita.d += life; }
     return `<div class="card"><div class="dhead"><b>${fmtD(d.date)} \u00b7 ${esc(d.city||"")}</b><span class="cost">${eur(dayTot)}</span></div>${rows}
-      <div class="todo${mex?" exrow":""}"><div class="tx m">Vita${ov!=null?"":" (stima)"}</div><div class="cost">\u20ac <input class="lifeIn" data-life="${d.key}" type="number" inputmode="decimal" min="0" step="5" value="${life}"></div><span class="tag pending" style="cursor:default">non pagato</span><span class="tag ${mex?"choose":"excl"}" data-excl="${mk}">${mex?"esclusa":"escludi"}</span></div></div>`;
+      <div class="todo${mex?" exrow":""}"><div class="tx m">Vita${ov!=null?"":" (stima)"}</div><div class="cost">\u20ac <input class="lifeIn" data-life="${d.key}" type="number" inputmode="decimal" min="0" step="5" value="${life}"></div><span class="tag pending" style="cursor:default">non pagato</span>${debtBtn(mk, inDebts(mk))}<span class="tag ${mex?"choose":"excl"}" data-excl="${mk}">${mex?"esclusa":"escludi"}</span></div></div>`;
   }).join("");
-  const T = Object.values(cat).reduce((a,c)=>({t:a.t+c.t, p:a.p+c.p}), {t:0,p:0});
+  const T = Object.values(cat).reduce((a,c)=>({t:a.t+c.t, p:a.p+c.p, d:a.d+c.d}), {t:0,p:0,d:0});
+  const due = c => c.t - c.p - c.d;
   $("#v-info").innerHTML = `
     <h2>Controllo costi <span class="m" style="font-weight:400">\u00b7 a persona</span></h2>
     <div class="card"><div class="heroes">
         <div class="hero"><div class="m">Pagato</div><div class="big">${eur(T.p)}</div><div class="m">${eur(T.p*2)} in due</div></div>
-        <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(T.t-T.p)}</div><div class="m">${eur((T.t-T.p)*2)} in due</div></div>
+        <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(due(T))}</div><div class="m">${eur(due(T)*2)} in due</div></div>
       </div>
-      <table class="ctab"><tr><th></th><th>Totale</th><th>Pagato</th><th>Da pagare</th></tr>
-        ${Object.values(cat).map(c=>`<tr><td>${c.l}</td><td>${eur(c.t)}</td><td>${eur(c.p)}</td><td>${eur(c.t-c.p)}</td></tr>`).join("")}
-        <tr class="sum"><td>Totale</td><td>${eur(T.t)}</td><td>${eur(T.p)}</td><td>${eur(T.t-T.p)}</td></tr>
-        <tr><td class="m">in due</td><td class="m">${eur(T.t*2)}</td><td class="m">${eur(T.p*2)}</td><td class="m">${eur((T.t-T.p)*2)}</td></tr></table>
+      <table class="ctab"><tr><th></th><th>Totale</th><th>Pagato</th><th>In Debts</th><th>Da pagare</th></tr>
+        ${Object.values(cat).map(c=>`<tr><td>${c.l}</td><td>${eur(c.t)}</td><td>${eur(c.p)}</td><td>${eur(c.d)}</td><td>${eur(due(c))}</td></tr>`).join("")}
+        <tr class="sum"><td>Totale</td><td>${eur(T.t)}</td><td>${eur(T.p)}</td><td>${eur(T.d)}</td><td>${eur(due(T))}</td></tr>
+        <tr><td class="m">in due</td><td class="m">${eur(T.t*2)}</td><td class="m">${eur(T.p*2)}</td><td class="m">${eur(T.d*2)}</td><td class="m">${eur(due(T)*2)}</td></tr></table>
       <div class="m" style="text-align:center;margin-top:6px">Cambio${FX.fallback?" (stima, offline)":FX.ts?" del "+new Date(FX.ts).toLocaleDateString("it-IT"):""}: 1 \u20ac = ${fmtN(FX.rates.USD)} US$ \u00b7 ${Math.round(FX.rates.ARS).toLocaleString("it-IT")} pesos</div></div>
     <h2>Voli</h2><div class="card">${flightsHTML}</div>
     <h2>Hotel</h2><div class="card">${hotelsHTML}</div>
@@ -902,6 +907,13 @@ document.addEventListener("click", e=>{
     a.href = URL.createObjectURL(blob);
     a.download = `patagonia_${keyD(n)}_${String(n.getHours()).padStart(2,"0")}${String(n.getMinutes()).padStart(2,"0")}.json`;
     a.click(); return;
+  }
+  const db1 = e.target.closest("[data-debt]");
+  if(db1){
+    if(!needDb()) return;
+    const k = db1.dataset.debt, on = !inDebts(k);
+    set(ref(db,`${ROOT}/trip/debts/${k}`), on ? true : null).then(()=>toast(on ? "Messo in Debts: fuori dal da pagare" : "Tolto da Debts"));
+    return;
   }
   const cp = e.target.closest("[data-cpay]");
   if(cp){
