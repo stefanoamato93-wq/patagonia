@@ -112,7 +112,8 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted
 .big{font-size:26px;font-weight:700;color:var(--ice)}
 .heroes{display:flex;gap:10px}
 .lifeIn{width:70px;font-size:16px;padding:2px 4px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;text-align:right}
-.todo.sub{padding-top:0;margin-top:-4px;border-top:none}.todo.sub .tx{padding-left:12px;font-size:13px}
+.paidln{font-size:12px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.paidIn{width:58px;font-size:16px;line-height:1;padding:1px 4px;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:6px;text-align:right}
 .tag.excl{color:var(--muted);border-color:var(--line);background:transparent}
 .exrow .tx,.exrow .cost{opacity:.45;text-decoration:line-through}
 .hero{flex:1;text-align:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px}
@@ -206,7 +207,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v5.9";
+const APP_VERSION = "v5.10";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -558,9 +559,10 @@ function renderInfo(){
       const part = isPaid ? c : Math.min(a.paidNum||0, c);   // v5.9: part already paid, in €
       if(!ex){ dayTot += c; paid += part; unpaid += c - part; }
       const sym = CUR[curOf(a)].sym;
-      const partRow = !isPaid && a.costNum!==null ? `<div class="todo sub${ex?" exrow":""}"><div class="tx m">Già pagati</div><div class="cost">${sym} <input class="lifeIn" data-paid="${d.key}|${a.id}" type="number" inputmode="decimal" min="0" step="1" value="${a.paidOrig||""}" placeholder="0"></div>${a.paidOrig>0?`<span class="m">resta ${sym} ${fmtN(a.costOrig-a.paidOrig)}</span>`:""}</div>` : "";
+      // v5.10: small "gi? pagati" line under the activity name (only for unpaid activities with a cost > 0)
+      const partLn = !isPaid && c>0 ? `<div class="paidln">già pagati ${sym} <input class="paidIn" data-paid="${d.key}|${a.id}" type="number" inputmode="decimal" min="0" step="1" value="${a.paidOrig||""}" placeholder="0">${a.paidOrig>0?` · resta ${sym} ${fmtN(a.costOrig-a.paidOrig)}`:""}</div>` : "";
       const tag = isPaid ? "pagato" : part>0 ? "in parte" : "non pagato";
-      return `<div class="todo${ex?" exrow":""}"><div class="tx">${esc(actTitle(a))}</div><div class="cost">${a.costNum!==null?costTxt(a):"-"}</div><span class="tag ${isPaid?"ok":"pending"}" data-pay="${d.key}|${a.id}" title="Tocca per cambiare">${tag}</span>${exBtn(k, ex)}</div>${partRow}`;
+      return `<div class="todo${ex?" exrow":""}"><div class="tx">${esc(actTitle(a))}${partLn}</div><div class="cost">${a.costNum!==null?costTxt(a):"-"}</div><span class="tag ${isPaid?"ok":"pending"}" data-pay="${d.key}|${a.id}" title="Tocca per cambiare">${tag}</span>${exBtn(k, ex)}</div>`;
     }).join("");
     // v5.7 "Vita" (daily living costs): default mealsPerDay, per-day override in trip/lifeCost/<dayKey>
     const mk = `${d.key}_meal`, mex = !!excl[mk];
