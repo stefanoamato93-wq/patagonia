@@ -220,7 +220,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.2";
+const APP_VERSION = "v6.3";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -620,6 +620,7 @@ function renderInfo(){
     <div class="card"><div class="heroes">
         <div class="hero"><div class="m">Pagato</div><div class="big">${eur(T.p)}</div><div class="m">${eur(T.p*2)} in due</div></div>
         <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(due(T))}</div><div class="m">${eur(due(T)*2)} in due</div></div>
+        <div class="hero"><div class="m">Totale</div><div class="big">${eur(T.t)}</div><div class="m">${eur(T.t*2)} in due</div></div>
       </div>
       <table class="ctab"><tr><th></th><th>Totale</th><th>Pagato</th><th>In Debts</th><th>Da pagare</th></tr>
         ${Object.values(cat).map(c=>`<tr><td>${c.l}</td><td>${eur(c.t)}</td><td>${eur(c.p)}</td><td>${eur(c.d)}</td><td>${eur(due(c))}</td></tr>`).join("")}
