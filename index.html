@@ -112,6 +112,7 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted
 .big{font-size:26px;font-weight:700;color:var(--ice)}
 .heroes{display:flex;gap:10px}
 .lifeIn{width:70px;font-size:16px;padding:2px 4px;background:transparent;color:inherit;border:1px solid var(--line);border-radius:6px;text-align:right}
+.todo.sub{padding-top:0;margin-top:-4px;border-top:none}.todo.sub .tx{padding-left:12px;font-size:13px}
 .tag.excl{color:var(--muted);border-color:var(--line);background:transparent}
 .exrow .tx,.exrow .cost{opacity:.45;text-decoration:line-through}
 .hero{flex:1;text-align:center;padding:10px 4px;border:1px solid var(--line);border-radius:12px}
@@ -205,7 +206,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v5.8";
+const APP_VERSION = "v5.9";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -267,7 +268,7 @@ function extraLinkList(s){
     return urls.map(u=>({label: name || u.replace(/^https?:\/\/(www\.)?/,"").split(/[/?#]/)[0], url:u}));
   });
 }
-const ACT_FIELDS = ["activity","meet","actDetail","cost","actStatus","actLink"];
+const ACT_FIELDS = ["activity","meet","actDetail","cost","cur","paidPart","actStatus","actLink"];
 // optional link per hotel / flight / activity; only http(s) is shown
 const linkBtn = u => /^https?:\/\//i.test(u||"") ? `<div class="m">${IC.link} <a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,"").split(/[/?#]/)[0])}</a></div>` : "";
 const STATUS = {
@@ -287,6 +288,31 @@ function parseCost(s){
   const n = parseFloat((String(s||"").match(/\d+(?:[.,]\d+)?/)||[""])[0].replace(",","."));
   return isNaN(n) ? null : n;
 }
+// v5.9 currencies: an activity cost can be in EUR, USD or ARS (field "cur", empty = EUR).
+// Live rates (units per 1 EUR) from open.er-api.com, cached per device for 6 h; fallback if offline.
+const CUR = {EUR:{sym:"€", label:"€ Euro"}, USD:{sym:"US$", label:"$ Dollari USA"}, ARS:{sym:"ARS$", label:"Pesos argentini"}};
+const FX_KEY = "patagonia_fx";
+let FX = (()=>{ try{ return JSON.parse(localStorage.getItem(FX_KEY)) || null; }catch(e){ return null; } })()
+  || {rates:{EUR:1, USD:1.09, ARS:1750}, ts:0, fallback:true};
+const curOf = a => CUR[a?.cur] ? a.cur : "EUR";
+const toEur = (n, cur) => n==null ? null : n / (FX.rates[cur] || 1);
+async function loadFx(){
+  if(Date.now() - (FX.ts||0) < 6*3600e3) return;
+  try{
+    const r = await (await fetch("https://open.er-api.com/v6/latest/EUR")).json();
+    if(r?.result !== "success" || !r.rates?.USD || !r.rates?.ARS) return;
+    FX = {rates:{EUR:1, USD:r.rates.USD, ARS:r.rates.ARS}, ts:Date.now()};
+    localStorage.setItem(FX_KEY, JSON.stringify(FX));
+    if(typeof trip !== "undefined" && trip) renderAll();
+  }catch(e){ /* offline: keep the cached or fallback rates */ }
+}
+const fmtN = n => (Math.round(n*100)/100).toLocaleString("it-IT");
+// "€ 45" or "US$ 50 (≈ € 47)": the text the user wrote, plus the € value when foreign
+function costTxt(a){
+  const c = curOf(a);
+  if(c==="EUR") return "€ " + esc(a.costRaw);
+  return `${CUR[c].sym} ${esc(a.costRaw)} <span class="m">(≈ € ${fmtN(a.costNum)})</span>`;
+}
 // Raw activities of a stored day, as {id: {...}}: the acts node, or the legacy v3 single-activity fields.
 function rawActs(v){
   if(v?.acts && typeof v.acts === "object") return v.acts;
@@ -304,13 +330,14 @@ function buildTrip(raw){
       .map(([id,a]) => {
         const x = {id, key, date:d.date, city:d.city};
         ACT_FIELDS.forEach(f => x[f] = clean(a?.[f]));
-        x.costRaw = x.cost; x.costNum = parseCost(x.cost);
+        x.costRaw = x.cost; x.costOrig = parseCost(x.cost); x.costNum = toEur(x.costOrig, curOf(x));
+        x.paidOrig = Math.min(parseCost(x.paidPart) || 0, x.costOrig || 0); x.paidNum = toEur(x.paidOrig, curOf(x)) || 0;
         return x;
       });
     // A day we sleep somewhere (hotel) with no activity shows one red "da scegliere" placeholder.
     // Night-flight days (no hotel) have none.
     d.slots = d.acts.length ? d.acts : (d.hotel ? [{id:null, placeholder:true, key, date:d.date, city:d.city,
-      activity:"", meet:"", actDetail:"", cost:"", costRaw:"", costNum:null, actStatus:"", actLink:""}] : []);
+      activity:"", meet:"", actDetail:"", cost:"", cur:"", paidPart:"", costRaw:"", costNum:null, paidNum:0, actStatus:"", actLink:""}] : []);
     return d;
   });
   const stays=[];
@@ -406,7 +433,7 @@ function renderHeader(){
     pills.push(`<span class="pill">Giorno <b>${Math.round((t-start)/msDay)+1}</b> di ${Math.round((end-start)/msDay)+1}</span>`);
     if(d) pills.push(`<span class="pill">Oggi: <b>${esc(d.city)}</b></span>`);
   } else pills.push(`<span class="pill">Viaggio finito</span>`);
-  pills.push(`<span class="pill">Attività <b>€${sumCost(trip.allActs)}</b> a testa</span>`);
+  pills.push(`<span class="pill">Attività <b>€${Math.round(sumCost(trip.allActs))}</b> a testa</span>`);
   const cnt = {ok:0,pending:0,choose:0}; trip.allSlots.forEach(a=>{ const s=statusOf(a); cnt[isGreen(s)?"ok":s]++; });
   pills.push(`<span class="pill">${["ok","pending","choose"].map(s=>`<span class="dot ${s}"></span><b>${cnt[s]}</b>`).join(" &nbsp;")}</span>`);
   $("#count").innerHTML = pills.join("");
@@ -418,7 +445,7 @@ function actRowHTML(a){
       <div class="t">${a.activity?activityHTML(a.activity):`<span class="m">Attività da definire</span>`} ${statusTag(a)}</div>
       ${a.meet?`<div class="m">${IC.pin} <a href="${meetUrl(a)}" target="_blank" rel="noopener">${esc(a.meet)}</a></div>`:""}
       ${a.actDetail?`<div class="m">${esc(a.actDetail)}</div>`:""}
-      ${a.costNum!==null?`<div class="cost">€ ${esc(a.costRaw)} a persona</div>`:""}${linkBtn(a.actLink)}</div></div>`;
+      ${a.costNum!==null?`<div class="cost">${costTxt(a)} a persona${a.paidOrig>0 && statusOf(a)!=="ok"?` · pagati ${CUR[curOf(a)].sym} ${fmtN(a.paidOrig)}`:""}</div>`:""}${linkBtn(a.actLink)}</div></div>`;
 }
 
 // v4.6: consecutive days in the same place form a group with its own colour (header + card tint).
@@ -503,7 +530,7 @@ function renderTodo(){
   const sortBtns = `<div class="sortbar">Ordina: ${[["color","Colore"],["day","Giorno"]].map(([k,l])=>`<button class="chip ${sortMode===k?"on":""}" data-sort="${k}">${l}</button>`).join("")}</div>`;
   const itemHTML = a => `<div class="todo">
       <span class="dot ${statusOf(a)}"></span>
-      <div class="tx" data-goto="${a.key}" style="cursor:pointer">${esc(actTitle(a))}<div class="grp">${fmtD(a.date)} · ${esc(a.city)}${a.costNum!==null?` · €${esc(a.costRaw)}`:""}${a.actDetail?` · ${esc(a.actDetail)}`:""}</div></div>
+      <div class="tx" data-goto="${a.key}" style="cursor:pointer">${esc(actTitle(a))}<div class="grp">${fmtD(a.date)} · ${esc(a.city)}${a.costNum!==null?` · ${costTxt(a)}`:""}${a.actDetail?` · ${esc(a.actDetail)}`:""}</div></div>
       ${statusTag(a)}</div>`;
   if(sortMode === "day"){
     $("#bookList").innerHTML = sortBtns + (slots.map(itemHTML).join("") || `<div class="m">Nessuna attività</div>`);
@@ -528,8 +555,12 @@ function renderInfo(){
     let dayTot = 0;
     const rows = d.acts.map(a=>{
       const isPaid = statusOf(a)==="ok", c = a.costNum||0, k = `${d.key}_${a.id}`, ex = !!excl[k];
-      if(!ex){ dayTot += c; if(isPaid) paid += c; else unpaid += c; }
-      return `<div class="todo${ex?" exrow":""}"><div class="tx">${esc(actTitle(a))}</div><div class="cost">${a.costNum!==null?"€ "+esc(a.costRaw):"-"}</div><span class="tag ${isPaid?"ok":"pending"}" data-pay="${d.key}|${a.id}" title="Tocca per cambiare">${isPaid?"pagato":"non pagato"}</span>${exBtn(k, ex)}</div>`;
+      const part = isPaid ? c : Math.min(a.paidNum||0, c);   // v5.9: part already paid, in €
+      if(!ex){ dayTot += c; paid += part; unpaid += c - part; }
+      const sym = CUR[curOf(a)].sym;
+      const partRow = !isPaid && a.costNum!==null ? `<div class="todo sub${ex?" exrow":""}"><div class="tx m">Già pagati</div><div class="cost">${sym} <input class="lifeIn" data-paid="${d.key}|${a.id}" type="number" inputmode="decimal" min="0" step="1" value="${a.paidOrig||""}" placeholder="0"></div>${a.paidOrig>0?`<span class="m">resta ${sym} ${fmtN(a.costOrig-a.paidOrig)}</span>`:""}</div>` : "";
+      const tag = isPaid ? "pagato" : part>0 ? "in parte" : "non pagato";
+      return `<div class="todo${ex?" exrow":""}"><div class="tx">${esc(actTitle(a))}</div><div class="cost">${a.costNum!==null?costTxt(a):"-"}</div><span class="tag ${isPaid?"ok":"pending"}" data-pay="${d.key}|${a.id}" title="Tocca per cambiare">${tag}</span>${exBtn(k, ex)}</div>${partRow}`;
     }).join("");
     // v5.7 "Vita" (daily living costs): default mealsPerDay, per-day override in trip/lifeCost/<dayKey>
     const mk = `${d.key}_meal`, mex = !!excl[mk];
@@ -549,6 +580,7 @@ function renderInfo(){
         <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(unpaid)}</div><div class="m">${eur(unpaid*2)} in due</div></div>
       </div>
       <div class="m" style="text-align:center;margin:8px 0 4px">Totale ${eur(tot)} a persona · ${eur(tot*2)} in due</div>
+      <div class="m" style="text-align:center;margin-bottom:4px">Cambio${FX.fallback?" (stima, offline)":FX.ts?" del "+new Date(FX.ts).toLocaleDateString("it-IT"):""}: 1 € = ${fmtN(FX.rates.USD)} US$ · ${Math.round(FX.rates.ARS).toLocaleString("it-IT")} pesos</div>
       <div class="add"><label class="m" for="mealIn" style="flex:1">Vita: € a persona al giorno (base)</label><input id="mealIn" type="number" inputmode="decimal" min="0" step="5" value="${mealDay}" style="max-width:110px"></div></div>
     ${dayCards}
     <h2>Idee non ancora prenotate</h2>
@@ -563,6 +595,7 @@ function renderInfo(){
     <div class="status">Patagonia ${APP_VERSION}</div>`;
 }
 
+loadFx();
 function renderAll(){
   trip = buildTrip(data.trip);
   renderHeader(); renderDays(); renderFlights(); renderHotels(); renderTodo(); renderInfo();
@@ -575,13 +608,14 @@ const SECTIONS = [
   ["Volo", [["airline","Compagnia"],["flightCode","Codice prenotazione","",true],["flight","Tratta e orari (es. FCO-EZE 18:15-4:40)"],["flightNote","Note volo"],["flightLink","Link volo (https://…)","url"]]],
   ["Altri link", [["extraLinks","Uno per riga, con un nome davanti se vuoi (es. Meteo https://…)","area"]]],
 ];
-const ACT_FORM = [["actStatus","Stato","status"],["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione"],["cost","Costo € a persona","",true],["actLink","Link attività (https://…)","url"]];
+const ACT_FORM = [["actStatus","Stato","status"],["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione"],["cost","Costo a persona","",true],["cur","Valuta","cur",true],["paidPart","Già pagato a persona (stessa valuta, se in parte)"],["actLink","Link attività (https://…)","url"]];
 let editKey = null, editSnap = "";
 
 function fieldHTML([f,label,type], value, actIdx){
   const a = actIdx === undefined ? "" : ` data-a="${actIdx}"`;
   let input;
   if(type==="status") input = `<select data-f="${f}"${a}>${["ok","booked","pending","choose"].map(s=>`<option value="${s}" ${s===value?"selected":""}>${STATUS[s].label}</option>`).join("")}</select>`;
+  else if(type==="cur") input = `<select data-f="${f}"${a}>${Object.keys(CUR).map(c=>`<option value="${c==="EUR"?"":c}" ${(c==="EUR"?"":c)===(value||"")?"selected":""}>${CUR[c].label}</option>`).join("")}</select>`;
   else if(type==="area") input = `<textarea data-f="${f}"${a}>${esc(value)}</textarea>`;
   else input = `<input data-f="${f}"${a} type="${type==="date"?"date":type==="url"?"url":"text"}" ${type==="url"?'inputmode="url" autocapitalize="off"':""} value="${esc(value)}">`;
   return `<div class="fld"><label>${esc(label)}</label>${input}</div>`;
@@ -860,6 +894,16 @@ document.addEventListener("click", e=>{
   if(e.target.closest("#todoAdd")){ addTodo($("#todoIn").value); $("#todoIn").value=""; }
 });
 document.addEventListener("change", e=>{
+  if(e.target.dataset.paid){
+    if(!needDb()){ renderInfo(); return; }
+    const [key, id] = e.target.dataset.paid.split("|");
+    const raw = e.target.value.trim(), v = raw==="" ? "" : String(Math.max(0, Number(raw.replace(",","."))||0));
+    const upd = legacyToActs(key);
+    const aid = upd[`trip/days/${key}/acts/a0`] ? "a0" : id;
+    if(upd[`trip/days/${key}/acts/a0`]) upd[`trip/days/${key}/acts/a0`].paidPart = v;
+    else upd[`trip/days/${key}/acts/${aid}/paidPart`] = v;
+    update(ref(db, ROOT), upd).then(()=>toast(v && v!=="0" ? "Pagamento parziale salvato" : "Pagamento parziale tolto")); return;
+  }
   if(e.target.dataset.life){
     if(!needDb()){ renderInfo(); return; }
     const raw = e.target.value.trim(), base = Number((data.trip||{}).mealsPerDay ?? 75);
