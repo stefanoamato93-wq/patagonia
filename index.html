@@ -129,7 +129,7 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted
 .ctab td{text-align:right;padding:4px;border-top:1px solid var(--line)}.ctab td:first-child,.ctab th:first-child{text-align:left}
 .ctab tr.sum td{font-weight:600}
 @media (max-width:480px){
-  .heroes{gap:6px}.hero{padding:8px 2px}.hero .big{font-size:21px}.hero .m{font-size:11px}
+  .heroes{gap:6px}.hero{padding:8px 2px}.heroes .hero .big{font-size:22px}.hero .m{font-size:11px}
   .ctab{font-size:12px}.ctab th,.ctab td{padding:4px 2px}
   .ctags .tag{font-size:10.5px;padding:2px 6px}
   .amtIn{width:74px}
@@ -231,7 +231,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.4";
+const APP_VERSION = "v6.5";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
