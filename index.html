@@ -235,7 +235,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.6";
+const APP_VERSION = "v6.7";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -443,12 +443,16 @@ function statusOf(a){
   return "pending";
 }
 const RISK = {max:{l:"rischio massimo",c:"choose"}, high:{l:"rischio alto",c:"choose"}, mid:{l:"rischio medio",c:"pending"}, low:{l:"rischio basso",c:"booked"}};
-const moveStatus = m => STATUS[m.status] ? m.status : "pending";
+const moveStatus = m => m.status==="nobook" ? "nobook" : STATUS[m.status] ? m.status : "pending";
+// v6.7: transfers also have "nobook" (non serve prenotare), dark green like "prenotata e pagata"
+const MOVE_NEXT = {choose:"pending", pending:"booked", booked:"ok", ok:"nobook", nobook:"pending"};
+const mLabel = st => st==="nobook" ? "non serve prenotare" : STATUS[st].label;
+const mCls = st => st==="nobook" ? "ok" : st;
 const riskTag = m => RISK[m.risk] ? `<span class="rtag ${RISK[m.risk].c}">${RISK[m.risk].l}</span>` : "";
 function moveRowHTML(m){
   const st = moveStatus(m), n = parseCost(m.cost);
-  return `<div class="row act ${st}"><div class="ico a">${IC.car}</div><div class="rt">
-    <div class="t">${esc(m.text)} <span class="tag ${st}" data-mst="${m.key}|${m.id}" title="Tocca per cambiare">${STATUS[st].label}</span></div>
+  return `<div class="row act ${mCls(st)}"><div class="ico a">${IC.car}</div><div class="rt">
+    <div class="t">${esc(m.text)} <span class="tag ${mCls(st)}" data-mst="${m.key}|${m.id}" title="Tocca per cambiare">${mLabel(st)}</span></div>
     <div class="m">${riskTag(m)}${m.note?` ${esc(m.note)}`:""}</div>
     ${n!=null?`<div class="cost">${costTxt({cur:m.cur, costRaw:m.cost, costNum:toEur(n, curOf(m))})} a persona</div>`:""}</div></div>`;
 }
@@ -675,11 +679,11 @@ function renderInfo(){
 // Ideas, links and backup now sit at the bottom of Da fare
 function renderMoves(){
   const ms = trip.allMoves;
-  const open = ms.filter(m=>!isGreen(moveStatus(m))).length;
+  const open = ms.filter(m=>!isGreen(mCls(moveStatus(m)))).length;
   $("#moveList").innerHTML = ms.length ? `<div class="grp" style="margin-bottom:4px">${open} da prenotare su ${ms.length}</div>` + ms.map(m=>`<div class="todo">
-      <span class="dot ${moveStatus(m)}"></span>
+      <span class="dot ${mCls(moveStatus(m))}"></span>
       <div class="tx" data-goto="${m.key}" style="cursor:pointer">${esc(m.text)}<div class="grp">${fmtD(m.date)} \u00b7 ${riskTag(m)}${m.note?` ${esc(m.note)}`:""}</div></div>
-      <span class="tag ${moveStatus(m)}" data-mst="${m.key}|${m.id}" title="Tocca per cambiare">${STATUS[moveStatus(m)].label}</span></div>`).join("")
+      <span class="tag ${mCls(moveStatus(m))}" data-mst="${m.key}|${m.id}" title="Tocca per cambiare">${mLabel(moveStatus(m))}</span></div>`).join("")
     : `<div class="m">Nessuno spostamento</div>`;
 }
 function renderExtra(){
@@ -968,8 +972,8 @@ document.addEventListener("click", e=>{
   if(mst){
     if(!needDb()) return;
     const [k, id] = mst.dataset.mst.split("|"), m = trip.allMoves.find(x=>x.key===k && x.id===id); if(!m) return;
-    const next = NEXT_STATUS[moveStatus(m)];
-    set(ref(db,`${ROOT}/trip/days/${k}/moves/${id}/status`), next).then(()=>toast(STATUS[next].label));
+    const next = MOVE_NEXT[moveStatus(m)];
+    set(ref(db,`${ROOT}/trip/days/${k}/moves/${id}/status`), next).then(()=>toast(mLabel(next)));
     return;
   }
   const db1 = e.target.closest("[data-debt]");
