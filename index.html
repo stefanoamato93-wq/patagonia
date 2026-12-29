@@ -236,7 +236,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.8";
+const APP_VERSION = "v6.9";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -292,7 +292,7 @@ function needDb(){ if(db) return true; toast("Attendi, mi collego…"); return f
 let data = {trip:{days:{},ideas:{},links:{}}, todos:{}, booked:{}};
 let trip = null;
 // Day-level fields. Activities live in trip/days/{key}/acts/{id} (v4: several per day).
-const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","hotelLink","airline","flightCode","flight","flightNote","flightLink","flightWho","airline2","flightCode2","flight2","flightNote2","flightLink2","flightWho2","extraLinks"];
+const DAY_FIELDS = ["city","hotel","platform","booking","hotelNote","hotelLink","airline","flightCode","flight","flightNote","flightLink","flightWho","flightDate","airline2","flightCode2","flight2","flightNote2","flightLink2","flightWho2","flightDate2","extraLinks"];
 // v6.8: a day can have two flights (e.g. Stefano and Marta on different flights). flightWho/flightWho2: "" both, S Stefano, M Marta.
 const WHO = {"":"Entrambi", S:"Stefano", M:"Marta"};
 const whoTag = w => WHO[w] && w ? `<span class="who">solo ${WHO[w]}</span>` : "";
@@ -393,10 +393,13 @@ function buildTrip(raw){
     const m = raw.match(/^([A-Z]{3})\s*-\s*([A-Z]{3})\s+(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/i);
     let overnight=false;
     if(m){ const t=x=>{const[a,b]=x.split(":");return +a*60+ +b}; overnight = t(m[4]) < t(m[3]); }
-    return {date:d.date, key:d.key, id:d.key+(sx?"_2":""), n:sx?2:1, who:d["flightWho"+sx]||"", airline:d["airline"+sx], code:d["flightCode"+sx], raw,
+    // v6.9: a flight can have its own date (flightDate / flightDate2), e.g. Marta flies one day later
+    const fd = /^\d{4}-\d{2}-\d{2}$/.test(d["flightDate"+sx]||"") ? d["flightDate"+sx] : d.key;
+    return {date:fromKey(fd), showKey:fd, key:d.key, id:d.key+(sx?"_2":""), n:sx?2:1, who:d["flightWho"+sx]||"", airline:d["airline"+sx], code:d["flightCode"+sx], raw,
       from:m?.[1]?.toUpperCase(), to:m?.[2]?.toUpperCase(), dep:m?.[3], arr:m?.[4], overnight, note:d["flightNote"+sx], link:d["flightLink"+sx]};
   };
-  const flights = days.flatMap(d => [d.flight ? mkFlight(d,"") : null, d.flight2 ? mkFlight(d,"2") : null].filter(Boolean));
+  const flights = days.flatMap(d => [d.flight ? mkFlight(d,"") : null, d.flight2 ? mkFlight(d,"2") : null].filter(Boolean))
+    .sort((a,b) => (a.showKey<b.showKey?-1:a.showKey>b.showKey?1:0) || ((a.dep||"")<(b.dep||"")?-1:1));
   const ideas = Object.entries(t.ideas||{}).map(([id,v])=>({id, text:clean(v?.text), group:clean(v?.group)})).filter(x=>x.text);
   const links = Object.entries(t.links||{}).map(([id,v])=>({id, label:clean(v?.label), url:clean(v?.url)})).filter(x=>x.url);
   const allActs = days.flatMap(d=>d.acts);
@@ -532,9 +535,10 @@ function renderDays(){
   const html = trip.days.map((d,i)=>{
     const cls = +d.date===t ? "today" : (+d.date<t ? "past":"");
     const parts=[];
-    trip.flights.filter(x=>x.key===d.key).forEach(f => parts.push(`<div class="row"><div class="ico f">${IC.plane}</div><div class="rt">
+    const dayKeys = new Set(trip.days.map(x=>x.key));
+    trip.flights.filter(x => x.showKey===d.key || (x.key===d.key && !dayKeys.has(x.showKey))).forEach(f => parts.push(`<div class="row"><div class="ico f">${IC.plane}</div><div class="rt">
       <div class="t">${f.from?`${esc(f.from)} → ${esc(f.to)} · ${esc(f.dep)}–${esc(f.arr)}${f.overnight?" (+1)":""}`:esc(f.raw)}${whoTag(f.who)}</div>
-      <div class="m">${esc(f.airline)}${f.code?` · <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span>`:""}</div>
+      <div class="m">${esc(f.airline)}${f.code?` · <span class="code" data-copy="${esc(f.code)}">${esc(f.code)}</span>`:""}${f.showKey!==d.key?` · volo del ${fmtD(f.date)}`:""}</div>
       ${f.note?`${noteHTML(f.note)}`:""}${linkBtn(f.link)}</div></div>`));
     if(d.hotel) parts.push(`<div class="row"><div class="ico h">${IC.bed}</div><div class="rt">
       <div class="t"><a href="${esc(hotelUrl(d))}" target="_blank" rel="noopener">${esc(d.hotel)}</a></div>
@@ -731,8 +735,8 @@ function renderAll(){
 const SECTIONS = [
   ["Giorno", [["date","Data","date"],["city","Dove dormiamo (città)"]]],
   ["Hotel", [["hotel","Hotel"],["platform","Piattaforma","",true],["booking","N. prenotazione","",true],["hotelNote","Note hotel","area"],["hotelLink","Link hotel (https://…)","url"]]],
-  ["Volo", [["flightWho","Chi vola","who"],["airline","Compagnia"],["flightCode","Codice prenotazione","",true],["flight","Tratta e orari (es. FCO-EZE 18:15-4:40)"],["flightNote","Note volo"],["flightLink","Link volo (https://…)","url"]]],
-  ["Secondo volo (se viaggiate separati)", [["flightWho2","Chi vola","who"],["airline2","Compagnia"],["flightCode2","Codice prenotazione","",true],["flight2","Tratta e orari (es. FTE-AEP 10:00-13:15)"],["flightNote2","Note volo"],["flightLink2","Link volo (https://…)","url"]]],
+  ["Volo", [["flightWho","Chi vola","who"],["flightDate","Data volo (vuota = questo giorno)","date"],["airline","Compagnia"],["flightCode","Codice prenotazione","",true],["flight","Tratta e orari (es. FCO-EZE 18:15-4:40)"],["flightNote","Note volo"],["flightLink","Link volo (https://…)","url"]]],
+  ["Secondo volo (se viaggiate separati)", [["flightWho2","Chi vola","who"],["flightDate2","Data volo (vuota = questo giorno)","date"],["airline2","Compagnia"],["flightCode2","Codice prenotazione","",true],["flight2","Tratta e orari (es. FTE-AEP 10:00-13:15)"],["flightNote2","Note volo"],["flightLink2","Link volo (https://…)","url"]]],
   ["Altri link", [["extraLinks","Uno per riga, con un nome davanti se vuoi (es. Meteo https://…)","area"]]],
 ];
 const ACT_FORM = [["actStatus","Stato","status"],["activity","Attività","area"],["meet","Dove farsi trovare"],["actDetail","Dettagli prenotazione"],["actLink","Link attività (https://…)","url"]];
@@ -869,7 +873,7 @@ async function saveEditor(){
   const v = formValues();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(v.date)){ toast("Metti una data"); return; }
   const newKey = v.date;
-  if(newKey !== editKey && (data.trip.days||{})[newKey]){ toast("Esiste già un giorno con questa data"); return; }
+  if(newKey !== editKey && (data.trip.days||{})[newKey]){ toast("Esiste già un giorno con questa data: apri quel giorno con la matita"); return; }
   const day = {}; DAY_FIELDS.forEach(f => day[f] = v[f] || "");
   // keep only activity blocks with something written in them (a status alone does not count)
   const acts = {};
