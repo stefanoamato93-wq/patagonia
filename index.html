@@ -236,7 +236,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.10";
+const APP_VERSION = "v6.11";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -620,6 +620,9 @@ function renderTodo(){
 const inDebts = k => !!(((data.trip||{}).debts||{})[k]);
 const debtBtn = (k, on) => `<span class="tag ${on?"debt":"excl"}" data-debt="${k}" title="Gi\u00e0 contabilizzato come uscita in Debts">${on?"in Debts":"Debts"}</span>`;
 const costsOf = id => ((data.trip||{}).costs||{})[id] || {};
+// v6.11: rows for the Excel export, filled by renderInfo / costItem
+let XROWS = [];
+const plain = h => { const t = document.createElement("div"); t.innerHTML = h || ""; return t.textContent.trim(); };
 function costItem(o){
   // o: {target, title, sub, amt, cur, paid, part, exKey}; returns {html, tot, paid} in € a persona
   const cur = CUR[o.cur] ? o.cur : "EUR", sym = CUR[cur].sym;
@@ -637,10 +640,13 @@ function costItem(o){
       <span class="ctags"><span class="tag ${full?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>${full ? "" : debtBtn(o.exKey, inDebts(o.exKey))}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></span></div>
     ${!full && n>0 ? `<div class="cpart">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</div>` : ""}</div>`;
   const sh = o.share ?? 1;   // v6.8: a ticket for one person only counts half in the per-person totals
+  if(o.x) XROWS.push({cat:o.x.cat, date:o.x.date, title:plain(o.title), who:o.x.who||"", amt:n, cur, eurN,
+    paidTxt: full ? "pagato" : partE>0 ? "in parte" : "non pagato", partO: full ? n : partO, partE, ex, debt: !full && inDebts(o.exKey)});
   const tot = ex ? 0 : eurN*sh, pd = ex ? 0 : Math.min(partE, eurN)*sh;
   return {html, tot, paid: pd, debt: !full && inDebts(o.exKey) ? tot - pd : 0};
 }
 function renderInfo(){
+  XROWS = [];
   const mealDay = Number((data.trip||{}).mealsPerDay ?? 75);
   const eur = n => "\u20ac " + Math.round(n).toLocaleString("it-IT");
   const excl = (data.trip||{}).costExcl || {};
@@ -650,26 +656,27 @@ function renderInfo(){
     const id = `f_${f.id}`, c = costsOf(id);
     return add("voli", costItem({target:`c|${id}`, exKey:id, title:`${esc(f.from||"")}\u2013${esc(f.to||"")} \u00b7 ${fmtD(f.date)}${whoTag(f.who)}`,
       sub:esc([f.airline, f.code, f.who ? "biglietto di una persona, conta met\u00e0 a persona" : ""].filter(Boolean).join(" \u00b7 ")),
-      amt:c.amt, cur:c.cur, paid:!!c.paid, part:c.part, share:f.who ? 0.5 : 1}));
+      amt:c.amt, cur:c.cur, paid:!!c.paid, part:c.part, share:f.who ? 0.5 : 1, x:{cat:"Voli", date:f.date, who:f.who}}));
   }).join("") || `<div class="m">Nessun volo</div>`;
   const hotelsHTML = trip.stays.map(st=>{
     const id = `h_${st.keys[0]}`, c = costsOf(id);
     return add("hotel", costItem({target:`c|${id}`, exKey:id, title:esc(st.hotel), sub:`${esc(st.city)} \u00b7 ${st.nights} ${st.nights===1?"notte":"notti"} \u00b7 ${fmtD(st.from)}`,
-      amt:c.amt, cur:c.cur, paid:!!c.paid, part:c.part}));
+      amt:c.amt, cur:c.cur, paid:!!c.paid, part:c.part, x:{cat:"Hotel", date:st.from}}));
   }).join("") || `<div class="m">Nessun hotel</div>`;
   const dayCards = trip.days.map(d=>{
     let dayTot = 0;
     const rows = d.acts.map(a=>{
-      const r = costItem({target:`a|${d.key}|${a.id}`, exKey:`${d.key}_${a.id}`, title:esc(actTitle(a)), amt:a.cost, cur:a.cur, paid:statusOf(a)==="ok", part:a.paidPart});
+      const r = costItem({target:`a|${d.key}|${a.id}`, exKey:`${d.key}_${a.id}`, title:esc(actTitle(a)), amt:a.cost, cur:a.cur, paid:statusOf(a)==="ok", part:a.paidPart, x:{cat:"Attivit\u00e0", date:d.date}});
       dayTot += r.tot; return add("att", r);
     }).join("") + d.moves.map(m=>{
       const r = costItem({target:`m|${d.key}|${m.id}`, exKey:`${d.key}_${m.id}`, title:`${IC.car}<span style="margin-left:4px">${esc(m.text)}</span>`, sub:riskTag(m),
-        amt:m.cost, cur:m.cur, paid:moveStatus(m)==="ok", part:m.paidPart});
+        amt:m.cost, cur:m.cur, paid:moveStatus(m)==="ok", part:m.paidPart, x:{cat:"Spostamenti", date:d.date}});
       dayTot += r.tot; return add("sposta", r);
     }).join("");
     const mk = `${d.key}_meal`, mex = !!excl[mk];
     const ov = ((data.trip||{}).lifeCost||{})[d.key], life = ov!=null ? Number(ov) : mealDay;
     if(!mex){ cat.vita.t += life; dayTot += life; if(inDebts(mk)) cat.vita.d += life; }
+    XROWS.push({cat:"Vita", date:d.date, title:ov!=null?"Vita":"Vita (stima)", who:"", amt:life, cur:"EUR", eurN:life, paidTxt:"non pagato", partO:0, partE:0, ex:mex, debt:inDebts(mk)});
     return `<div class="card"><div class="dhead"><b>${fmtD(d.date)} \u00b7 ${esc(d.city||"")}</b><span class="cost">${eur(dayTot)}</span></div>${rows}
       <div class="citem${mex?" exrow":""}">
         <div class="crow"><div class="tx m">Vita${ov!=null?"":" (stima)"}</div><div class="cval">\u20ac ${fmtN(life)}</div></div>
@@ -690,6 +697,7 @@ function renderInfo(){
         <tr class="sum"><td>Totale</td><td>${eur(T.t)}</td><td>${eur(T.p)}</td><td>${eur(T.d)}</td><td>${eur(due(T))}</td></tr>
         <tr><td class="m">in due</td><td class="m">${eur(T.t*2)}</td><td class="m">${eur(T.p*2)}</td><td class="m">${eur(T.d*2)}</td><td class="m">${eur(due(T)*2)}</td></tr></table>
       <div class="m" style="text-align:center;margin-top:6px">Cambio${FX.fallback?" (stima, offline)":FX.ts?" del "+new Date(FX.ts).toLocaleDateString("it-IT"):""}: 1 \u20ac = ${fmtN(FX.rates.USD)} US$ \u00b7 ${Math.round(FX.rates.ARS).toLocaleString("it-IT")} pesos</div></div>
+    <button class="btn ghost wide" id="xlsBtn">${IC.download} Scarica Excel per riconciliare</button>
     <h2>Voli</h2><div class="card">${flightsHTML}</div>
     <h2>Hotel</h2><div class="card">${hotelsHTML}</div>
     <h2>Attivit\u00e0, spostamenti e vita per giorno</h2>
@@ -721,6 +729,46 @@ function renderExtra(){
       <div class="add"><input id="linkL" placeholder="Nome"><input id="linkU" placeholder="https://\u2026" inputmode="url" style="flex-basis:100%"><button class="btn" id="linkAdd">+</button></div></div>
     <h2>Backup</h2>
     <div class="card"><button class="btn ghost wide" id="exportBtn">${IC.download} Scarica i dati (JSON)</button></div>`;
+}
+// v6.11: Excel export of every cost line (sheet Voci) + totals by currency (sheet Per valuta).
+// Amounts in the app are per person; a one-person row (Chi = Stefano/Marta) is that one ticket.
+async function exportXlsx(){
+  toast("Preparo l'Excel\u2026");
+  let X;
+  try{ X = await import("https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs"); }
+  catch(e){ console.error(e); toast("Non riesco a caricare Excel, riprova online"); return; }
+  const r2 = n => Math.round((n||0)*100)/100;
+  const rows = XROWS.map(r => {
+    const one = r.who==="S" || r.who==="M", k = r.ex ? 0 : 1;
+    const st = r.ex ? 0 : (r.who==="M" ? 0 : r.eurN), ma = r.ex ? 0 : (r.who==="S" ? 0 : r.eurN);
+    const persons = one ? 1 : 2, paidE = r.paidTxt==="pagato" ? r.eurN : r.partE;
+    const debtE = r.debt ? r.eurN - paidE : 0;
+    return {
+      "Categoria": r.cat, "Data": r.date ? keyD(r.date) : "", "Voce": r.title,
+      "Chi": one ? WHO[r.who] : "Entrambi", "Persone": persons,
+      "Importo a persona": r2(r.amt), "Valuta": r.cur, "Cambio (1 EUR =)": r2(FX.rates[r.cur]||1),
+      "EUR a persona": r2(r.eurN), "Totale valuta": r2((r.amt||0)*persons*k), "Totale EUR": r2(r.eurN*persons*k),
+      "Quota Stefano EUR": r2(st), "Quota Marta EUR": r2(ma),
+      "Stato": r.ex ? "esclusa" : r.paidTxt, "Gi\u00e0 pagato a persona (valuta)": r2(r.partO),
+      "In Debts EUR (totale)": r2(debtE*persons*k), "Da pagare EUR (totale)": r2((r.eurN - paidE - debtE)*persons*k)
+    };
+  });
+  const sum = f => r2(rows.reduce((a,x)=>a+(x[f]||0),0));
+  rows.push({"Categoria":"TOTALE", "Totale EUR":sum("Totale EUR"), "Quota Stefano EUR":sum("Quota Stefano EUR"), "Quota Marta EUR":sum("Quota Marta EUR"),
+    "In Debts EUR (totale)":sum("In Debts EUR (totale)"), "Da pagare EUR (totale)":sum("Da pagare EUR (totale)")});
+  const byCur = {};
+  rows.slice(0,-1).forEach(x => { const c = byCur[x["Valuta"]] ||= {"Valuta":x["Valuta"], "Voci":0, "Totale valuta":0, "Totale EUR":0, "Stefano EUR":0, "Marta EUR":0};
+    c["Voci"]++; c["Totale valuta"]+=x["Totale valuta"]; c["Totale EUR"]+=x["Totale EUR"]; c["Stefano EUR"]+=x["Quota Stefano EUR"]; c["Marta EUR"]+=x["Quota Marta EUR"]; });
+  const curRows = Object.values(byCur).map(c => ({...c, "Totale valuta":r2(c["Totale valuta"]), "Totale EUR":r2(c["Totale EUR"]), "Stefano EUR":r2(c["Stefano EUR"]), "Marta EUR":r2(c["Marta EUR"])}));
+  const wb = X.utils.book_new();
+  const ws = X.utils.json_to_sheet(rows);
+  ws["!cols"] = Object.keys(rows[0]||{}).map(h => ({wch: h==="Voce" ? 46 : Math.max(10, h.length+2)}));
+  ws["!autofilter"] = {ref: X.utils.encode_range({s:{r:0,c:0}, e:{r:rows.length-1, c:Object.keys(rows[0]||{}).length-1}})};
+  X.utils.book_append_sheet(wb, ws, "Voci");
+  const wc = X.utils.json_to_sheet(curRows); wc["!cols"] = Object.keys(curRows[0]||{}).map(h=>({wch:Math.max(12,h.length+2)}));
+  X.utils.book_append_sheet(wb, wc, "Per valuta");
+  const n = new Date();
+  X.writeFile(wb, `patagonia_costi_${keyD(n)}_${String(n.getHours()).padStart(2,"0")}${String(n.getMinutes()).padStart(2,"0")}.xlsx`);
 }
 // Write one cost field. target "a|<dayKey>|<actId>" (activity) or "c|<costId>" (flight / hotel).
 function writeCost(target, field, val){
@@ -986,6 +1034,7 @@ document.addEventListener("click", e=>{
   if(sty){ openStayEditor(+sty.dataset.stay); return; }
   const ed = e.target.closest("[data-edit]");
   if(ed){ openEditor(ed.dataset.edit); return; }
+  if(e.target.closest("#xlsBtn")){ exportXlsx(); return; }
   if(e.target.closest("#exportBtn")){
     const blob = new Blob([JSON.stringify(data, null, 1)], {type:"application/json"});
     const a = document.createElement("a"); const n = new Date();
