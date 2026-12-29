@@ -236,7 +236,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.11";
+const APP_VERSION = "v6.12";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -640,7 +640,7 @@ function costItem(o){
       <span class="ctags"><span class="tag ${full?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>${full ? "" : debtBtn(o.exKey, inDebts(o.exKey))}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></span></div>
     ${!full && n>0 ? `<div class="cpart">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</div>` : ""}</div>`;
   const sh = o.share ?? 1;   // v6.8: a ticket for one person only counts half in the per-person totals
-  if(o.x) XROWS.push({cat:o.x.cat, date:o.x.date, title:plain(o.title), who:o.x.who||"", amt:n, cur, eurN,
+  if(o.x) XROWS.push({cat:o.x.cat, date:o.x.date, title:plain(String(o.title).replace(/<span class="who">[^<]*<\/span>/g,"")), who:o.x.who||"", amt:n, cur, eurN,
     paidTxt: full ? "pagato" : partE>0 ? "in parte" : "non pagato", partO: full ? n : partO, partE, ex, debt: !full && inDebts(o.exKey)});
   const tot = ex ? 0 : eurN*sh, pd = ex ? 0 : Math.min(partE, eurN)*sh;
   return {html, tot, paid: pd, debt: !full && inDebts(o.exKey) ? tot - pd : 0};
