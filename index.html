@@ -149,6 +149,7 @@ nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,27,38,.96);backdro
 nav button{background:none;border:0;color:var(--muted);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 6px;min-width:58px}
 nav button span{font-size:20px}
 nav button.on{color:var(--accent)}
+nav button[hidden]{display:none}
 .todo{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
 .todo:last-child{border-bottom:0}
 .todo input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:0 0 22px}
@@ -219,7 +220,7 @@ nav button.on{color:var(--accent)}
   <button data-v="flights"><span data-ic="plane"></span>Voli</button>
   <button data-v="hotels"><span data-ic="bed"></span>Hotel</button>
   <button data-v="todo"><span data-ic="check"></span>Da fare</button>
-  <button data-v="info"><span data-ic="wallet"></span>Costi</button>
+  <button data-v="info" id="costiTab" hidden><span data-ic="wallet"></span>Costi</button>
 </nav>
 
 <div class="backdrop" id="editor"><div class="sheet" id="sheet"></div></div>
@@ -236,8 +237,15 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.15";
-document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
+const APP_VERSION = "v6.16";
+document.getElementById("ver").textContent = APP_VERSION;
+// v6.16: Costi shows only on devices opened once with ?costi=1 (Stefano's). ?costi=0 hides it again. Hidden, not locked: the data stays in the open RTDB node.
+const COSTI_KEY = "patagonia_costi";
+{ const q = new URLSearchParams(location.search).get("costi");
+  if(q==="1") localStorage.setItem(COSTI_KEY, "1"); else if(q==="0") localStorage.removeItem(COSTI_KEY);
+  if(q!==null){ const u = new URL(location.href); u.searchParams.delete("costi"); history.replaceState(null, "", u); } }
+const COSTI_ON = localStorage.getItem(COSTI_KEY) === "1";
+document.getElementById("costiTab").hidden = !COSTI_ON;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
 const firebaseConfig = {
@@ -654,6 +662,7 @@ function costItem(o){
   return {html, tot, paid: pd, debt: !full && inDebts(o.exKey) ? tot - pd : 0};
 }
 function renderInfo(){
+  if(!COSTI_ON){ $("#v-info").innerHTML = ""; return; }
   XROWS = []; ME = {t:0, p:0, d:0};
   const mealDay = Number((data.trip||{}).mealsPerDay ?? 75);
   const eur = n => "\u20ac " + Math.round(n).toLocaleString("it-IT");
@@ -696,14 +705,13 @@ function renderInfo(){
   const T = Object.values(cat).reduce((a,c)=>({t:a.t+c.t, p:a.p+c.p, d:a.d+c.d}), {t:0,p:0,d:0});
   const due = c => c.t - c.p - c.d;
   $("#v-info").innerHTML = `
-    <h2>Controllo costi <span class="m" style="font-weight:400">\u00b7 a persona</span></h2>
+    <h2>Controllo costi <span class="m" style="font-weight:400">\u00b7 tuoi (tabella: a persona)</span></h2>
     <div class="card"><div class="heroes">
-        <div class="hero"><div class="m">Pagato</div><div class="big">${eur(T.p)}</div><div class="m">${eur(T.p*2)} in due</div></div>
-        <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(due(T))}</div><div class="m">${eur(due(T)*2)} in due</div></div>
-        <div class="hero"><div class="m">Totale</div><div class="big">${eur(T.t)}</div><div class="m">${eur(T.t*2)} in due</div></div>
+        <div class="hero"><div class="m">Pagato da te</div><div class="big">${eur(ME.p+ME.d)}</div><div class="m">${eur((T.p+T.d)*2)} in due</div></div>
+        <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(ME.t-ME.p-ME.d)}</div><div class="m">${eur(due(T)*2)} in due</div></div>
+        <div class="hero"><div class="m">Totale tuo</div><div class="big">${eur(ME.t)}</div><div class="m">${eur(T.t*2)} in due</div></div>
       </div>
-      <table class="ctab" style="margin-bottom:8px"><tr><th>Tu (Stefano)</th><th>Pagato</th><th>In Debts</th><th>Pagato + Debts</th><th>Da pagare</th><th>Totale</th></tr>
-        <tr class="sum"><td>come in contabilit\u00e0</td><td>${eur(ME.p)}</td><td>${eur(ME.d)}</td><td>${eur(ME.p+ME.d)}</td><td>${eur(ME.t-ME.p-ME.d)}</td><td>${eur(ME.t)}</td></tr></table>
+      <div class="m" style="text-align:center;margin:-2px 0 8px">Pagato da te = pagato + in Debts (${eur(ME.p)} + ${eur(ME.d)}), come in contabilit\u00e0</div>
       <table class="ctab"><tr><th></th><th>Totale</th><th>Pagato</th><th>In Debts</th><th>Da pagare</th></tr>
         ${Object.values(cat).map(c=>`<tr><td>${c.l}</td><td>${eur(c.t)}</td><td>${eur(c.p)}</td><td>${eur(c.d)}</td><td>${eur(due(c))}</td></tr>`).join("")}
         <tr class="sum"><td>Totale</td><td>${eur(T.t)}</td><td>${eur(T.p)}</td><td>${eur(T.d)}</td><td>${eur(due(T))}</td></tr>
