@@ -236,7 +236,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.14";
+const APP_VERSION = "v6.15";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -625,6 +625,7 @@ const costWho = k => (((data.trip||{}).costWho||{})[k]) || "";
 const whoBtn = (k, w) => `<span class="tag ${w?"debt":"excl"}" data-cwho="${k}" title="Tocca per cambiare chi paga">${w==="S"?"solo io":w==="M"?"solo Marta":"entrambi"}</span>`;
 // v6.11: rows for the Excel export, filled by renderInfo / costItem
 let XROWS = [];
+let ME = {t:0, p:0, d:0};   // v6.15: Stefano's own totals, filled by costItem / renderInfo
 const plain = h => { const t = document.createElement("div"); t.innerHTML = h || ""; return t.textContent.trim(); };
 function costItem(o){
   // o: {target, title, sub, amt, cur, paid, part, exKey}; returns {html, tot, paid} in € a persona
@@ -647,10 +648,13 @@ function costItem(o){
   if(o.x) XROWS.push({cat:o.x.cat, date:o.x.date, title:plain(String(o.title).replace(/<span class="who">[^<]*<\/span>/g,"")), who:w, amt:n, cur, eurN,
     paidTxt: full ? "pagato" : partE>0 ? "in parte" : "non pagato", partO: full ? n : partO, partE, ex, debt: !full && inDebts(o.exKey)});
   const tot = ex ? 0 : eurN*sh, pd = ex ? 0 : Math.min(partE, eurN)*sh;
+  // v6.15: Stefano's own share (what his accounting sees): per-person amount, 0 if solo Marta
+  const ms = ex || w==="M" ? 0 : 1, sT = eurN*ms, sP = Math.min(partE, eurN)*ms;
+  ME.t += sT; ME.p += sP; if(!full && inDebts(o.exKey)) ME.d += sT - sP;
   return {html, tot, paid: pd, debt: !full && inDebts(o.exKey) ? tot - pd : 0};
 }
 function renderInfo(){
-  XROWS = [];
+  XROWS = []; ME = {t:0, p:0, d:0};
   const mealDay = Number((data.trip||{}).mealsPerDay ?? 75);
   const eur = n => "\u20ac " + Math.round(n).toLocaleString("it-IT");
   const excl = (data.trip||{}).costExcl || {};
@@ -681,6 +685,7 @@ function renderInfo(){
     const ov = ((data.trip||{}).lifeCost||{})[d.key], life = ov!=null ? Number(ov) : mealDay;
     const vw = costWho(mk), lifeP = vw ? life/2 : life;
     if(!mex){ cat.vita.t += lifeP; dayTot += lifeP; if(inDebts(mk)) cat.vita.d += lifeP; }
+    if(!mex && vw!=="M"){ ME.t += life; if(inDebts(mk)) ME.d += life; }
     XROWS.push({cat:"Vita", date:d.date, title:ov!=null?"Vita":"Vita (stima)", who:vw, amt:life, cur:"EUR", eurN:life, paidTxt:"non pagato", partO:0, partE:0, ex:mex, debt:inDebts(mk)});
     return `<div class="card"><div class="dhead"><b>${fmtD(d.date)} \u00b7 ${esc(d.city||"")}</b><span class="cost">${eur(dayTot)}</span></div>${rows}
       <div class="citem${mex?" exrow":""}">
@@ -697,6 +702,8 @@ function renderInfo(){
         <div class="hero"><div class="m">Da pagare</div><div class="big" style="color:var(--amber)">${eur(due(T))}</div><div class="m">${eur(due(T)*2)} in due</div></div>
         <div class="hero"><div class="m">Totale</div><div class="big">${eur(T.t)}</div><div class="m">${eur(T.t*2)} in due</div></div>
       </div>
+      <table class="ctab" style="margin-bottom:8px"><tr><th>Tu (Stefano)</th><th>Pagato</th><th>In Debts</th><th>Pagato + Debts</th><th>Da pagare</th><th>Totale</th></tr>
+        <tr class="sum"><td>come in contabilit\u00e0</td><td>${eur(ME.p)}</td><td>${eur(ME.d)}</td><td>${eur(ME.p+ME.d)}</td><td>${eur(ME.t-ME.p-ME.d)}</td><td>${eur(ME.t)}</td></tr></table>
       <table class="ctab"><tr><th></th><th>Totale</th><th>Pagato</th><th>In Debts</th><th>Da pagare</th></tr>
         ${Object.values(cat).map(c=>`<tr><td>${c.l}</td><td>${eur(c.t)}</td><td>${eur(c.p)}</td><td>${eur(c.d)}</td><td>${eur(due(c))}</td></tr>`).join("")}
         <tr class="sum"><td>Totale</td><td>${eur(T.t)}</td><td>${eur(T.p)}</td><td>${eur(T.d)}</td><td>${eur(due(T))}</td></tr>
