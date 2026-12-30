@@ -237,7 +237,7 @@ nav button[hidden]{display:none}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.18";
+const APP_VERSION = "v6.19";
 document.getElementById("ver").textContent = APP_VERSION;
 // v6.16: Costi shows only on devices opened once with ?costi=1 (Stefano's). ?costi=0 hides it again. Hidden, not locked: the data stays in the open RTDB node.
 const COSTI_KEY = "patagonia_costi";
@@ -630,7 +630,7 @@ const debtBtn = (k, on) => `<span class="tag ${on?"debt":"excl"}" data-debt="${k
 const costsOf = id => ((data.trip||{}).costs||{})[id] || {};
 // v6.13/v6.14: trip/costWho/<exKey> = "S" or "M": a cost for Stefano only or Marta only (counts half in the per-person totals, like a one-person ticket)
 const costWho = k => (((data.trip||{}).costWho||{})[k]) || "";
-const whoBtn = (k, w) => `<span class="tag ${w?"debt":"excl"}" data-cwho="${k}" title="Tocca per cambiare chi paga">${w==="S"?"solo io":w==="M"?"solo Marta":"entrambi"}</span>`;
+const whoBtn = (k, w, fixed="") => `<span class="tag ${w?"debt":"excl"}" data-cwho="${k}" data-fixed="${fixed}" title="Tocca per cambiare chi paga">${w==="S"?"solo io":w==="M"?"solo Marta":"entrambi"}</span>`;
 // v6.11: rows for the Excel export, filled by renderInfo / costItem
 let XROWS = [];
 let ME = {t:0, p:0, d:0};
@@ -644,7 +644,8 @@ function costItem(o){
   const full = o.paid || (n>0 && partO>=n);   // v6.2: a part equal to the cost = paid
   const partE = full ? eurN : (toEur(partO, cur) || 0);
   const ex = !!(((data.trip||{}).costExcl||{})[o.exKey]);
-  const fixedWho = (o.x && o.x.who) || "", w = fixedWho || costWho(o.exKey);   // flights with "Chi vola" set keep it
+  // v6.19: a flight with "Chi vola" starts from that person, but its cost can be set to entrambi ("B") when you split it
+  const fixedWho = (o.x && o.x.who) || "", cw = costWho(o.exKey), w = cw==="B" ? "" : (cw || fixedWho);
   const inD = !full && inDebts(o.exKey);
   const tag = full ? "pagato" : partE>0 ? "in parte" : "non pagato";
   // v6.18: Costi is in EUR only (type the euros from your books; future costs as a euro estimate)
@@ -652,7 +653,7 @@ function costItem(o){
   const html = `<div class="citem${ex?" exrow":""}">
     <div class="crow"><div class="tx">${o.title}${o.sub?`<div class="grp">${o.sub}</div>`:""}</div><div class="cval">${n!=null?"\u20ac "+fmtN(eurN):""}</div></div>
     <div class="cline"><span class="cin"><input class="amtIn" data-camt="${o.target}" type="text" inputmode="decimal" value="${esc(o.amt||"")}" placeholder="costo"><span class="cur1">\u20ac</span></span>
-      <span class="ctags"><span class="tag ${full?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>${full ? "" : debtBtn(o.exKey, inDebts(o.exKey))}${fixedWho ? "" : whoBtn(o.exKey, w)}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></span></div>
+      <span class="ctags"><span class="tag ${full?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>${full ? "" : debtBtn(o.exKey, inDebts(o.exKey))}${whoBtn(o.exKey, w, fixedWho)}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></span></div>
     ${!full && n>0 ? `<div class="cpart">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</div>` : ""}</div>`;
   const sh = w ? 0.5 : 1;   // v6.8/v6.13: a cost for one person only counts half in the per-person totals
   if(o.x) XROWS.push({cat:o.x.cat, date:o.x.date, title:plain(String(o.title).replace(/<span class="who">[^<]*<\/span>/g,"")), who:w, amt:n, cur, eurN,
@@ -674,7 +675,7 @@ function renderInfo(){
   const flightsHTML = trip.flights.map(f=>{
     const id = `f_${f.id}`, c = costsOf(id);
     return add("voli", costItem({target:`c|${id}`, exKey:id, title:`${esc(f.from||"")}\u2013${esc(f.to||"")} \u00b7 ${fmtD(f.date)}${whoTag(f.who)}`,
-      sub:esc([f.airline, f.code, f.who ? "biglietto di una persona, conta met\u00e0 a persona" : ""].filter(Boolean).join(" \u00b7 ")),
+      sub:esc([f.airline, f.code, ""].filter(Boolean).join(" \u00b7 ")),
       amt:c.amt, cur:c.cur, paid:!!c.paid, part:c.part, x:{cat:"Voli", date:f.date, who:f.who}}));
   }).join("") || `<div class="m">Nessun volo</div>`;
   const hotelsHTML = trip.stays.map(st=>{
@@ -1085,8 +1086,10 @@ document.addEventListener("click", e=>{
   const cwb = e.target.closest("[data-cwho]");
   if(cwb){
     if(!needDb()) return;
-    const k = cwb.dataset.cwho, next = {"":"S", S:"M", M:""}[costWho(k)] ?? "";   // entrambi -> solo io -> solo Marta -> entrambi
-    set(ref(db,`${ROOT}/trip/costWho/${k}`), next || null).then(()=>toast(next==="S" ? "Spesa solo mia" : next==="M" ? "Spesa solo di Marta" : "Spesa di entrambi"));
+    const k = cwb.dataset.cwho, fx = cwb.dataset.fixed || "", c0 = costWho(k), cur = c0==="B" ? "" : (c0 || fx);
+    const nx = {"":"S", S:"M", M:""}[cur] ?? "";   // entrambi -> solo io -> solo Marta -> entrambi
+    const next = nx===fx ? "" : (nx==="" ? "B" : nx);   // stored value: empty = same as Chi vola, B = entrambi
+    set(ref(db,`${ROOT}/trip/costWho/${k}`), next || null).then(()=>toast(nx==="S" ? "Spesa solo mia" : nx==="M" ? "Spesa solo di Marta" : "Spesa di entrambi"));
     return;
   }
   const exb = e.target.closest("[data-excl]");
