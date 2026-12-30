@@ -237,7 +237,7 @@ nav button[hidden]{display:none}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.17";
+const APP_VERSION = "v6.18";
 document.getElementById("ver").textContent = APP_VERSION;
 // v6.16: Costi shows only on devices opened once with ?costi=1 (Stefano's). ?costi=0 hides it again. Hidden, not locked: the data stays in the open RTDB node.
 const COSTI_KEY = "patagonia_costi";
@@ -634,8 +634,7 @@ const whoBtn = (k, w) => `<span class="tag ${w?"debt":"excl"}" data-cwho="${k}" 
 // v6.11: rows for the Excel export, filled by renderInfo / costItem
 let XROWS = [];
 let ME = {t:0, p:0, d:0};
-// v6.17: trip/eurBooked/<exKey> = the euros Stefano has in his books for a non-EUR line (card charge or Debts row). Replaces the FX estimate in his totals.
-const eurBooked = k => { const v = (((data.trip||{}).eurBooked||{})[k]); return v==null || v==='' ? null : Number(v); };   // v6.15: Stefano's own totals, filled by costItem / renderInfo
+// v6.15: Stefano's own totals (ME, above), filled by costItem / renderInfo
 const plain = h => { const t = document.createElement("div"); t.innerHTML = h || ""; return t.textContent.trim(); };
 function costItem(o){
   // o: {target, title, sub, amt, cur, paid, part, exKey}; returns {html, tot, paid} in € a persona
@@ -646,28 +645,22 @@ function costItem(o){
   const partE = full ? eurN : (toEur(partO, cur) || 0);
   const ex = !!(((data.trip||{}).costExcl||{})[o.exKey]);
   const fixedWho = (o.x && o.x.who) || "", w = fixedWho || costWho(o.exKey);   // flights with "Chi vola" set keep it
-  const inD = !full && inDebts(o.exKey), bk = eurBooked(o.exKey);
-  const canBook = cur!=="EUR" && !ex && w!=="M" && (full || partE>0 || inD);
-  const bookLine = canBook ? `<div class="cpart">in contabilit\u00e0 \u20ac <input class="paidIn" data-eurbk="${o.exKey}" type="text" inputmode="decimal" value="${bk??""}" placeholder="${fmtN(full||inD ? eurN : partE)}">${bk==null?" \u00b7 stima al cambio di oggi":""}</div>` : "";
+  const inD = !full && inDebts(o.exKey);
   const tag = full ? "pagato" : partE>0 ? "in parte" : "non pagato";
-  const curSel = `<select class="curSel" data-ccur="${o.target}">${Object.keys(CUR).map(c=>`<option value="${c==="EUR"?"":c}" ${c===cur?"selected":""}>${CUR[c].sym}</option>`).join("")}</select>`;
+  // v6.18: Costi is in EUR only (type the euros from your books; future costs as a euro estimate)
   // v6.4 layout: line 1 title + € value; line 2 amount, currency, tags; line 3 (unpaid only) già pagati
   const html = `<div class="citem${ex?" exrow":""}">
     <div class="crow"><div class="tx">${o.title}${o.sub?`<div class="grp">${o.sub}</div>`:""}</div><div class="cval">${n!=null?"\u20ac "+fmtN(eurN):""}</div></div>
-    <div class="cline"><span class="cin"><input class="amtIn" data-camt="${o.target}" type="text" inputmode="decimal" value="${esc(o.amt||"")}" placeholder="costo">${curSel}</span>
+    <div class="cline"><span class="cin"><input class="amtIn" data-camt="${o.target}" type="text" inputmode="decimal" value="${esc(o.amt||"")}" placeholder="costo"><span class="cur1">\u20ac</span></span>
       <span class="ctags"><span class="tag ${full?"ok":"pending"}" data-cpay="${o.target}" title="Tocca per cambiare">${tag}</span>${full ? "" : debtBtn(o.exKey, inDebts(o.exKey))}${fixedWho ? "" : whoBtn(o.exKey, w)}<span class="tag ${ex?"choose":"excl"}" data-excl="${o.exKey}" title="Escludi dal conteggio">${ex?"esclusa":"escludi"}</span></span></div>
-    ${bookLine}${!full && n>0 ? `<div class="cpart">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</div>` : ""}</div>`;
+    ${!full && n>0 ? `<div class="cpart">gi\u00e0 pagati ${sym} <input class="paidIn" data-cpart="${o.target}" type="text" inputmode="decimal" value="${partO||""}" placeholder="0">${partO>0?` \u00b7 resta ${sym} ${fmtN(n-partO)}`:""}</div>` : ""}</div>`;
   const sh = w ? 0.5 : 1;   // v6.8/v6.13: a cost for one person only counts half in the per-person totals
   if(o.x) XROWS.push({cat:o.x.cat, date:o.x.date, title:plain(String(o.title).replace(/<span class="who">[^<]*<\/span>/g,"")), who:w, amt:n, cur, eurN,
-    paidTxt: full ? "pagato" : partE>0 ? "in parte" : "non pagato", partO: full ? n : partO, partE, ex, debt: !full && inDebts(o.exKey), bk: canBook ? bk : null});
+    paidTxt: full ? "pagato" : partE>0 ? "in parte" : "non pagato", partO: full ? n : partO, partE, ex, debt: !full && inDebts(o.exKey)});
   const tot = ex ? 0 : eurN*sh, pd = ex ? 0 : Math.min(partE, eurN)*sh;
   // v6.15: Stefano's own share (what his accounting sees): per-person amount, 0 if solo Marta
   const ms = ex || w==="M" ? 0 : 1, sT = eurN*ms, sP = Math.min(partE, eurN)*ms;
-  if(ms && canBook && bk!=null){   // v6.17: use the euros from the books
-    if(full){ ME.t += bk; ME.p += bk; }
-    else if(inD){ const pp = Math.min(sP, bk); ME.t += bk; ME.p += pp; ME.d += bk - pp; }
-    else { ME.t += sT - sP + bk; ME.p += bk; }
-  } else { ME.t += sT; ME.p += sP; if(inD) ME.d += sT - sP; }
+  ME.t += sT; ME.p += sP; if(inD) ME.d += sT - sP;
   return {html, tot, paid: pd, debt: !full && inDebts(o.exKey) ? tot - pd : 0};
 }
 function renderInfo(){
@@ -725,7 +718,6 @@ function renderInfo(){
         ${Object.values(cat).map(c=>`<tr><td>${c.l}</td><td>${eur(c.t)}</td><td>${eur(c.p)}</td><td>${eur(c.d)}</td><td>${eur(due(c))}</td></tr>`).join("")}
         <tr class="sum"><td>Totale</td><td>${eur(T.t)}</td><td>${eur(T.p)}</td><td>${eur(T.d)}</td><td>${eur(due(T))}</td></tr>
         <tr><td class="m">in due</td><td class="m">${eur(T.t*2)}</td><td class="m">${eur(T.p*2)}</td><td class="m">${eur(T.d*2)}</td><td class="m">${eur(due(T)*2)}</td></tr></table>
-      <div class="m" style="text-align:center;margin-top:6px">Cambio${FX.fallback?" (stima, offline)":FX.ts?" del "+new Date(FX.ts).toLocaleDateString("it-IT"):""}: 1 \u20ac = ${fmtN(FX.rates.USD)} US$ \u00b7 ${Math.round(FX.rates.ARS).toLocaleString("it-IT")} pesos</div></div>
     <button class="btn ghost wide" id="xlsBtn">${IC.download} Scarica Excel per riconciliare</button>
     <h2>Voli</h2><div class="card">${flightsHTML}</div>
     <h2>Hotel</h2><div class="card">${hotelsHTML}</div>
@@ -759,7 +751,7 @@ function renderExtra(){
     <h2>Backup</h2>
     <div class="card"><button class="btn ghost wide" id="exportBtn">${IC.download} Scarica i dati (JSON)</button></div>`;
 }
-// v6.11: Excel export of every cost line (sheet Voci) + totals by currency (sheet Per valuta).
+// v6.11/v6.18: Excel export of every cost line (sheet Voci), all in EUR.
 // Amounts in the app are per person; a one-person row (Chi = Stefano/Marta) is that one ticket.
 async function exportXlsx(){
   toast("Preparo l'Excel\u2026");
@@ -775,28 +767,20 @@ async function exportXlsx(){
     return {
       "Categoria": r.cat, "Data": r.date ? keyD(r.date) : "", "Voce": r.title,
       "Chi": one ? WHO[r.who] : "Entrambi", "Persone": persons,
-      "Importo a persona": r2(r.amt), "Valuta": r.cur, "Cambio (1 EUR =)": r2(FX.rates[r.cur]||1),
-      "EUR a persona": r2(r.eurN), "Totale valuta": r2((r.amt||0)*persons*k), "Totale EUR": r2(r.eurN*persons*k),
+      "EUR a persona": r2(r.eurN), "Totale EUR": r2(r.eurN*persons*k),
       "Quota Stefano EUR": r2(st), "Quota Marta EUR": r2(ma),
-      "Stato": r.ex ? "esclusa" : r.paidTxt, "Gi\u00e0 pagato a persona (valuta)": r2(r.partO),
-      "In Debts EUR (totale)": r2(debtE*persons*k), "Da pagare EUR (totale)": r2((r.eurN - paidE - debtE)*persons*k),
-      "In contabilit\u00e0 EUR (tu)": r.bk!=null ? r2(r.bk) : ""
+      "Stato": r.ex ? "esclusa" : r.paidTxt, "Gi\u00e0 pagato EUR a persona": r2(r.partE),
+      "In Debts EUR (totale)": r2(debtE*persons*k), "Da pagare EUR (totale)": r2((r.eurN - paidE - debtE)*persons*k)
     };
   });
   const sum = f => r2(rows.reduce((a,x)=>a+(x[f]||0),0));
   rows.push({"Categoria":"TOTALE", "Totale EUR":sum("Totale EUR"), "Quota Stefano EUR":sum("Quota Stefano EUR"), "Quota Marta EUR":sum("Quota Marta EUR"),
     "In Debts EUR (totale)":sum("In Debts EUR (totale)"), "Da pagare EUR (totale)":sum("Da pagare EUR (totale)")});
-  const byCur = {};
-  rows.slice(0,-1).forEach(x => { const c = byCur[x["Valuta"]] ||= {"Valuta":x["Valuta"], "Voci":0, "Totale valuta":0, "Totale EUR":0, "Stefano EUR":0, "Marta EUR":0};
-    c["Voci"]++; c["Totale valuta"]+=x["Totale valuta"]; c["Totale EUR"]+=x["Totale EUR"]; c["Stefano EUR"]+=x["Quota Stefano EUR"]; c["Marta EUR"]+=x["Quota Marta EUR"]; });
-  const curRows = Object.values(byCur).map(c => ({...c, "Totale valuta":r2(c["Totale valuta"]), "Totale EUR":r2(c["Totale EUR"]), "Stefano EUR":r2(c["Stefano EUR"]), "Marta EUR":r2(c["Marta EUR"])}));
   const wb = X.utils.book_new();
   const ws = X.utils.json_to_sheet(rows);
   ws["!cols"] = Object.keys(rows[0]||{}).map(h => ({wch: h==="Voce" ? 46 : Math.max(10, h.length+2)}));
   ws["!autofilter"] = {ref: X.utils.encode_range({s:{r:0,c:0}, e:{r:rows.length-1, c:Object.keys(rows[0]||{}).length-1}})};
   X.utils.book_append_sheet(wb, ws, "Voci");
-  const wc = X.utils.json_to_sheet(curRows); wc["!cols"] = Object.keys(curRows[0]||{}).map(h=>({wch:Math.max(12,h.length+2)}));
-  X.utils.book_append_sheet(wb, wc, "Per valuta");
   const n = new Date();
   X.writeFile(wb, `patagonia_costi_${keyD(n)}_${String(n.getHours()).padStart(2,"0")}${String(n.getMinutes()).padStart(2,"0")}.xlsx`);
 }
@@ -1163,12 +1147,6 @@ document.addEventListener("change", e=>{
     else if(cd.ccur) writeCost(cd.ccur, "cur", e.target.value).then(()=>toast("Valuta salvata"));
     else { const v = num(e.target.value); writeCost(cd.cpart, "part", v==="0" ? "" : v).then(()=>toast(v && v!=="0" ? "Pagamento parziale salvato" : "Pagamento parziale tolto")); }
     return;
-  }
-  if(cd.eurbk){
-    if(!needDb()){ renderInfo(); return; }
-    const v = clean(e.target.value).replace(",", ".");
-    const num = v==="" ? null : Number(v);
-    set(ref(db,`${ROOT}/trip/eurBooked/${cd.eurbk}`), num==null || isNaN(num) ? null : num).then(()=>toast(num==null ? "Torno alla stima" : "Euro in contabilit\u00e0 salvati")); return;
   }
   if(e.target.dataset.life){
     if(!needDb()){ renderInfo(); return; }
