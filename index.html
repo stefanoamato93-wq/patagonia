@@ -236,7 +236,7 @@ nav button.on{color:var(--accent)}
 // (dynamic import), so the last saved copy (localStorage) shows at once, even offline.
 let db = null, ref, push, update, remove, set, onValue;
 
-const APP_VERSION = "v6.13";
+const APP_VERSION = "v6.14";
 document.getElementById("ver").textContent = APP_VERSION;   // shown in the header to check a push landed
 const CACHE_KEY = "patagonia_data_v2";
 const ROOT = "taskApp/patagonia";   // open node in the shared RTDB (same rules as taskApp)
@@ -620,9 +620,9 @@ function renderTodo(){
 const inDebts = k => !!(((data.trip||{}).debts||{})[k]);
 const debtBtn = (k, on) => `<span class="tag ${on?"debt":"excl"}" data-debt="${k}" title="Gi\u00e0 contabilizzato come uscita in Debts">${on?"in Debts":"Debts"}</span>`;
 const costsOf = id => ((data.trip||{}).costs||{})[id] || {};
-// v6.13: trip/costWho/<exKey> = "S": a cost paid for Stefano only (counts half in the per-person totals, like a one-person ticket)
+// v6.13/v6.14: trip/costWho/<exKey> = "S" or "M": a cost for Stefano only or Marta only (counts half in the per-person totals, like a one-person ticket)
 const costWho = k => (((data.trip||{}).costWho||{})[k]) || "";
-const whoBtn = (k, w) => `<span class="tag ${w?"debt":"excl"}" data-cwho="${k}" title="Tocca per cambiare chi paga">${w?"solo io":"entrambi"}</span>`;
+const whoBtn = (k, w) => `<span class="tag ${w?"debt":"excl"}" data-cwho="${k}" title="Tocca per cambiare chi paga">${w==="S"?"solo io":w==="M"?"solo Marta":"entrambi"}</span>`;
 // v6.11: rows for the Excel export, filled by renderInfo / costItem
 let XROWS = [];
 const plain = h => { const t = document.createElement("div"); t.innerHTML = h || ""; return t.textContent.trim(); };
@@ -1076,8 +1076,8 @@ document.addEventListener("click", e=>{
   const cwb = e.target.closest("[data-cwho]");
   if(cwb){
     if(!needDb()) return;
-    const k = cwb.dataset.cwho, on = !costWho(k);
-    set(ref(db,`${ROOT}/trip/costWho/${k}`), on ? "S" : null).then(()=>toast(on ? "Spesa solo mia" : "Spesa di entrambi"));
+    const k = cwb.dataset.cwho, next = {"":"S", S:"M", M:""}[costWho(k)] ?? "";   // entrambi -> solo io -> solo Marta -> entrambi
+    set(ref(db,`${ROOT}/trip/costWho/${k}`), next || null).then(()=>toast(next==="S" ? "Spesa solo mia" : next==="M" ? "Spesa solo di Marta" : "Spesa di entrambi"));
     return;
   }
   const exb = e.target.closest("[data-excl]");
